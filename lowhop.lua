@@ -1,19 +1,29 @@
 repeat task.wait() until game:IsLoaded()
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local HttpService = game:GetService("HttpService")
-local Lighting = game:GetService("Lighting")
-local CoreGui = game:GetService("CoreGui")
+local CollectionService = game:GetService("CollectionService")
+local TweenService      = game:GetService("TweenService")
+local HttpService       = game:GetService("HttpService")
+local RunService        = game:GetService("RunService")
+local Lighting          = game:GetService("Lighting")
+local Players           = game:GetService("Players")
+local CoreGui           = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local RepoRawUrl  = "https://raw.githubusercontent.com/Orange225673/sssf/refs/heads/main/lowhop.lua"
 
 -- ==========================================
--- 1. CẤU HÌNH & LƯU TRẠNG THÁI (AUTO EXECUTE)
+-- 1. CẤU HÌNH & TỰ ĐỘNG NẠP LẠI KHI ĐỔI SV
 -- ==========================================
-local ConfigFile = "BF_EventHunter_V2.json"
+local ConfigFile = "BF_EventHunter_V3.json"
 local Config = {
 AutoHop      = false,
 NearFullMoon = false, -- Chuẩn bị Full Moon (vẫn đang ban ngày)
 Server4Hours = false, -- Server hoạt động > 4 tiếng
-BigBosses    = false, -- rip_indra, Katakuri, Dough King, Tyrant
+BossIndra    = false, -- rip_indra
+BossDough    = false, -- Dough King
+BossKata     = false, -- Katakuri (Cake Prince)
+BossTyrant   = false, -- Tyrant of the Skies
 MirageIsland = false, -- Đảo Bí Ẩn (Mirage Island)
 RareHaki     = false, -- Haki Hiếm (Trắng / Hồng / Đỏ)
 RareBerry    = false  -- Berry Hiếm (Hồng / Đỏ / Trắng)
@@ -34,8 +44,70 @@ local function SaveConfig()
     end
 end
 
+-- Tự động giữ script sau khi đổi server (không bị mất nút Tween/UI)
+local function QueueScriptOnTeleport()
+    local queueFn = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+    if queueFn then
+        pcall(function()
+            queueFn('loadstring(game:HttpGet("' .. RepoRawUrl .. '"))()')
+        end)
+    end
+end
+
 -- ==========================================
--- 2. GIAO DIỆN GỌN ĐẸP (UI)
+-- 2. HỆ THỐNG TWEEN AN TOÀN (CHỐNG RƠI BIỂN)
+-- ==========================================
+local activeTween = nil
+local noclipConn  = nil
+local bodyVel     = nil
+
+local function StopTween()
+    if activeTween then
+        activeTween:Cancel()
+        activeTween = nil
+    end
+    if noclipConn then
+        noclipConn:Disconnect()
+        noclipConn = nil
+    end
+    if bodyVel and bodyVel.Parent then
+        bodyVel:Destroy()
+        bodyVel = nil
+    end
+end
+
+local function TweenToCFrame(targetCF, onDone)
+    StopTween()
+    local char = LocalPlayer.Character
+    local hrp  = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    -- Giữ nhân vật lơ lửng & xuyên vật cản để không rơi xuống biển khi bay
+    bodyVel = Instance.new("BodyVelocity")
+    bodyVel.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+    bodyVel.Velocity = Vector3.zero
+    bodyVel.Parent   = hrp
+
+    noclipConn = RunService.Stepped:Connect(function()
+        if char then
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then part.CanCollide = false end
+            end
+        end
+    end)
+
+    local dist = (hrp.Position - targetCF.Position).Magnitude
+    local duration = math.max(0.5, dist / 300) -- Tốc độ chuẩn 300 studs/s tránh giật ngược
+    activeTween = TweenService:Create(hrp, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = targetCF})
+    activeTween.Completed:Connect(function()
+        StopTween()
+        if onDone then onDone() end
+    end)
+    activeTween:Play()
+end
+
+-- ==========================================
+-- 3. GIAO DIỆN GỌN ĐẸP (UI)
 -- ==========================================
 if CoreGui:FindFirstChild("BFEventHopGUI") then
     CoreGui.BFEventHopGUI:Destroy()
@@ -45,8 +117,8 @@ local ScreenGui = Instance.new("ScreenGui", CoreGui)
 ScreenGui.Name = "BFEventHopGUI"
 
 local MainFrame = Instance.new("Frame", ScreenGui)
-MainFrame.Size = UDim2.new(0, 280, 0, 345)
-MainFrame.Position = UDim2.new(0.5, -140, 0.05, 0)
+MainFrame.Size = UDim2.new(0, 290, 0, 475)
+MainFrame.Position = UDim2.new(0.5, -145, 0.04, 0)
 MainFrame.BackgroundColor3 = Color3.fromRGB(18, 22, 30)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
@@ -61,7 +133,7 @@ local Title = Instance.new("TextLabel", MainFrame)
 Title.Size = UDim2.new(1, -40, 0, 34)
 Title.Position = UDim2.new(0, 12, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "BF Low Hop & Săn Sự Kiện"
+Title.Text = "BF Low Hop, Săn Sự Kiện & Tween"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 13
@@ -82,8 +154,9 @@ Content.Size = UDim2.new(1, 0, 1, -36)
 Content.Position = UDim2.new(0, 0, 0, 36)
 Content.BackgroundTransparency = 1
 
+-- Nút 1: Hop thường (không săn sự kiện)
 local NormalHopBtn = Instance.new("TextButton", Content)
-NormalHopBtn.Size = UDim2.new(1, -20, 0, 32)
+NormalHopBtn.Size = UDim2.new(1, -20, 0, 30)
 NormalHopBtn.Position = UDim2.new(0, 10, 0, 2)
 NormalHopBtn.BackgroundColor3 = Color3.fromRGB(40, 115, 225)
 NormalHopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -92,39 +165,64 @@ NormalHopBtn.TextSize = 12
 NormalHopBtn.Text = "Hop SV Ít Người Thường (1 Lần)"
 Instance.new("UICorner", NormalHopBtn).CornerRadius = UDim.new(0, 7)
 
+-- Nút 2: Bật/Tắt Auto Săn theo các ô đã tick
 local AutoHopBtn = Instance.new("TextButton", Content)
-AutoHopBtn.Size = UDim2.new(1, -20, 0, 32)
-AutoHopBtn.Position = UDim2.new(0, 10, 0, 40)
-AutoHopBtn.BackgroundColor3 = Config.AutoHop and Color3.fromRGB(35, 175, 95) or Color3.fromRGB(60, 66, 78)
+AutoHopBtn.Size = UDim2.new(1, -20, 0, 30)
+AutoHopBtn.Position = UDim2.new(0, 10, 0, 36)
+AutoHopBtn.BackgroundColor3 = Config.AutoHop and Color3.fromRGB(35, 175, 95) or Color3.fromRGB(60, 66, 80)
 AutoHopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 AutoHopBtn.Font = Enum.Font.GothamBold
 AutoHopBtn.TextSize = 12
-AutoHopBtn.Text = Config.AutoHop and "Auto Săn Sự Kiện: ĐANG BẬT" or "Auto Săn Sự Kiện: ĐANG TẮT"
+AutoHopBtn.Text = Config.AutoHop and "Auto Săn Sự Kiện: ĐANG BẬT" or "Bắt Đầu Săn Sự Kiện (Auto Hop)"
 Instance.new("UICorner", AutoHopBtn).CornerRadius = UDim.new(0, 7)
+
+-- Hàng 2 nút Tween nhanh: Tween Berry | Tween Mirage
+local TweenBerryBtn = Instance.new("TextButton", Content)
+TweenBerryBtn.Size = UDim2.new(0.5, -13, 0, 30)
+TweenBerryBtn.Position = UDim2.new(0, 10, 0, 70)
+TweenBerryBtn.BackgroundColor3 = Color3.fromRGB(165, 65, 145)
+TweenBerryBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+TweenBerryBtn.Font = Enum.Font.GothamBold
+TweenBerryBtn.TextSize = 11
+TweenBerryBtn.Text = "Tween Tới Berry"
+Instance.new("UICorner", TweenBerryBtn).CornerRadius = UDim.new(0, 7)
+
+local TweenMirageBtn = Instance.new("TextButton", Content)
+TweenMirageBtn.Size = UDim2.new(0.5, -13, 0, 30)
+TweenMirageBtn.Position = UDim2.new(0.5, 3, 0, 70)
+TweenMirageBtn.BackgroundColor3 = Color3.fromRGB(25, 145, 165)
+TweenMirageBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+TweenMirageBtn.Font = Enum.Font.GothamBold
+TweenMirageBtn.TextSize = 11
+TweenMirageBtn.Text = "Tween Tới Mirage"
+Instance.new("UICorner", TweenMirageBtn).CornerRadius = UDim2.new(0, 7)
 
 local StatusLabel = Instance.new("TextLabel", Content)
 StatusLabel.Size = UDim2.new(1, -20, 0, 20)
-StatusLabel.Position = UDim2.new(0, 10, 0, 76)
+StatusLabel.Position = UDim2.new(0, 10, 0, 104)
 StatusLabel.BackgroundTransparency = 1
-StatusLabel.Text = "Tick điều kiện muốn săn bên dưới:"
+StatusLabel.Text = "Tick điều kiện rồi bấm 'Bắt Đầu Săn Sự Kiện':"
 StatusLabel.TextColor3 = Color3.fromRGB(150, 240, 185)
 StatusLabel.Font = Enum.Font.GothamSemibold
 StatusLabel.TextSize = 11
 StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
 
 local ToggleList = {
-{label = "Chuẩn bị Full Moon (Đang sáng)",      key = "NearFullMoon"},
-{label = "Server hơn 4 tiếng (>4h)",            key = "Server4Hours"},
-{label = "Boss Lớn (Indra/Kata/Dough/Tyrant)",  key = "BigBosses"},
-{label = "Đảo Bí Ẩn (Mirage Island)",           key = "MirageIsland"},
-{label = "Haki Hiếm (Trắng / Hồng / Đỏ)",       key = "RareHaki"},
-{label = "Berry Hiếm (Hồng / Đỏ / Trắng)",      key = "RareBerry"}
+{label = "Chuẩn bị Full Moon (Đang sáng)",     key = "NearFullMoon"},
+{label = "Server hơn 4 tiếng (>4h)",           key = "Server4Hours"},
+{label = "Boss: rip_indra",                    key = "BossIndra"},
+{label = "Boss: Dough King",                   key = "BossDough"},
+{label = "Boss: Katakuri (Cake Prince)",       key = "BossKata"},
+{label = "Boss: Tyrant of the Skies",          key = "BossTyrant"},
+{label = "Đảo Bí Ẩn (Mirage Island)",          key = "MirageIsland"},
+{label = "Haki Hiếm (Trắng / Hồng / Đỏ)",      key = "RareHaki"},
+{label = "Berry Hiếm (Hồng / Đỏ / Trắng)",     key = "RareBerry"}
 }
 
 for i, item in ipairs(ToggleList) do
     local btn = Instance.new("TextButton", Content)
-    btn.Size = UDim2.new(1, -20, 0, 28)
-    btn.Position = UDim2.new(0, 10, 0, 100 + (i - 1) * 32)
+    btn.Size = UDim2.new(1, -20, 0, 26)
+    btn.Position = UDim2.new(0, 10, 0, 128 + (i - 1) * 30)
     btn.BackgroundColor3 = Config[item.key] and Color3.fromRGB(40, 140, 100) or Color3.fromRGB(30, 35, 45)
     btn.TextColor3 = Config[item.key] and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(185, 190, 200)
     btn.Font = Enum.Font.GothamSemibold
@@ -146,7 +244,7 @@ for i, item in ipairs(ToggleList) do
 end
 
 -- ==========================================
--- 3. BỘ KIỂM TRA 6 ĐIỀU KIỆN SỰ KIỆN
+-- 4. BỘ KIỂM TRA SỰ KIỆN & TÌM TỌA ĐỘ TWEEN
 -- ==========================================
 local function CheckNearFullMoon()
     local clock = Lighting.ClockTime
@@ -158,26 +256,20 @@ local function CheckNearFullMoon()
     end
     return false
 end
-
 local function CheckServer4Hours()
     if workspace.DistributedGameTime >= 14400 then
         return true, string.format("Server đã mở %.1f tiếng", workspace.DistributedGameTime / 3600)
     end
     return false
 end
-
-local function CheckBigBosses()
-    local targets = {"rip_indra", "cake prince", "dough king", "tyrant of the skies"}
+local function HasSpecificBoss(keyword)
     for _, folder in ipairs({workspace:FindFirstChild("Enemies"), ReplicatedStorage}) do
         if folder then
             for _, obj in ipairs(folder:GetChildren()) do
-                local name = string.lower(obj.Name)
-                for _, kw in ipairs(targets) do
-                    if string.find(name, kw) then
-                        local hum = obj:FindFirstChildOfClass("Humanoid")
-                        if not hum or hum.Health > 0 then
-                            return true, "Có Boss: " .. obj.Name
-                        end
+                if string.find(string.lower(obj.Name), keyword) then
+                    local hum = obj:FindFirstChildOfClass("Humanoid")
+                    if not hum or hum.Health > 0 then
+                        return true, "Có Boss: " .. obj.Name
                     end
                 end
             end
@@ -185,16 +277,24 @@ local function CheckBigBosses()
     end
     return false
 end
-
-local function CheckMirageIsland()
+local function FindMiragePart()
     local origin = workspace:FindFirstChild("_WorldOrigin")
-    local locs = origin and origin:FindFirstChild("Locations")
-    if (locs and locs:FindFirstChild("Mirage Island")) or workspace:FindFirstChild("Mirage Island", true) then
+    local locs   = origin and origin:FindFirstChild("Locations")
+    local locObj = locs and locs:FindFirstChild("Mirage Island")
+    if locObj and locObj:IsA("BasePart") then return locObj end
+    local map = workspace:FindFirstChild("Map")
+    local mystic = map and (map:FindFirstChild("MysticIsland") or map:FindFirstChild("Mirage Island"))
+    if mystic then
+        return mystic.PrimaryPart or mystic:FindFirstChildWhichIsA("BasePart", true)
+    end
+    return nil
+end
+local function CheckMirageIsland()
+    if FindMiragePart() then
         return true, "Có Đảo Bí Ẩn (Mirage Island)"
     end
     return false
 end
-
 local function CheckRareHaki()
     local npc = workspace:FindFirstChild("Master of Auras", true) or ReplicatedStorage:FindFirstChild("Master of Auras", true)
     if npc then
@@ -208,34 +308,78 @@ local function CheckRareHaki()
     end
     return false
 end
-
-local function CheckRareBerry()
-    -- Quét các bụi Berry hiếm: Pink Pig (Hồng), Red Cherry (Đỏ), White Cloud (Trắng)
-    local rareBerries = {"pink pig", "red cherry", "white cloud"}
-    for _, obj in ipairs(workspace:GetDescendants()) do
-        if obj:IsA("Model") or obj:IsA("BasePart") or obj:IsA("StringValue") then
-            local n = string.lower(obj.Name)
-            local val = obj:IsA("StringValue") and string.lower(obj.Value) or ""
-            for _, b in ipairs(rareBerries) do
-                if string.find(n, b) or string.find(val, b) then
-                    return true, "Có Berry Hiếm: " .. (val ~= "" and obj.Value or obj.Name)
+-- Tìm Berry (ưu tiên Hồng Pink Pig, Đỏ Red Cherry, Trắng White Cloud)
+local function FindBestBerry()
+    local rareKeywords = {"pink pig", "red cherry", "white cloud"}
+    local bestRarePart, bestRareName = nil, nil
+    local anyBerryPart, anyBerryName = nil, nil
+    local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    local myPos = hrp and hrp.Position or Vector3.zero
+    local minRareDist, minAnyDist = math.huge, math.huge
+    local function InspectObj(obj)
+        local part = obj:IsA("BasePart") and obj or (obj:IsA("Model") and (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)))
+        if not part then return end
+        local infoStr = string.lower(obj.Name)
+        for k, v in pairs(obj:GetAttributes()) do
+            infoStr = infoStr .. " " .. string.lower(tostring(k)) .. " " .. string.lower(tostring(v))
+        end
+        for _, child in ipairs(obj:GetDescendants()) do
+            if child:IsA("StringValue") then
+                infoStr = infoStr .. " " .. string.lower(child.Value)
+            end
+        end
+        local dist = (part.Position - myPos).Magnitude
+        for _, kw in ipairs(rareKeywords) do
+            if string.find(infoStr, kw) then
+                if dist < minRareDist then
+                    minRareDist = dist
+                    bestRarePart = part
+                    bestRareName = kw
+                end
+                return
+            end
+        end
+        if string.find(infoStr, "berry") and dist < minAnyDist then
+            minAnyDist = dist
+            anyBerryPart = part
+            anyBerryName = obj.Name
+        end
+    end
+    for _, bush in ipairs(CollectionService:GetTagged("BerryBush")) do
+        InspectObj(bush)
+    end
+    if not bestRarePart then
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("Model") or obj:IsA("BasePart") then
+                local n = string.lower(obj.Name)
+                if string.find(n, "pink pig") or string.find(n, "red cherry") or string.find(n, "white cloud") then
+                    InspectObj(obj)
                 end
             end
         end
     end
+    if bestRarePart then return bestRarePart, bestRareName, true end
+    return anyBerryPart, anyBerryName, false
+end
+local function CheckRareBerry()
+    local part, name, isRare = FindBestBerry()
+    if part and isRare then
+        return true, "Có Berry Hiếm: " .. tostring(name)
+    end
     return false
 end
-
 local function EvaluateServer()
     local checks = {
     {enabled = Config.NearFullMoon, fn = CheckNearFullMoon},
     {enabled = Config.Server4Hours, fn = CheckServer4Hours},
-    {enabled = Config.BigBosses,    fn = CheckBigBosses},
+    {enabled = Config.BossIndra,    fn = function() return HasSpecificBoss("rip_indra") end},
+    {enabled = Config.BossDough,    fn = function() return HasSpecificBoss("dough king") end},
+    {enabled = Config.BossKata,     fn = function() return HasSpecificBoss("cake prince") end},
+    {enabled = Config.BossTyrant,   fn = function() return HasSpecificBoss("tyrant of the skies") end},
     {enabled = Config.MirageIsland, fn = CheckMirageIsland},
     {enabled = Config.RareHaki,     fn = CheckRareHaki},
     {enabled = Config.RareBerry,    fn = CheckRareBerry}
     }
-
     local hasAny = false
     for _, c in ipairs(checks) do
         if c.enabled then
@@ -246,9 +390,8 @@ local function EvaluateServer()
     end
     return false, hasAny and "Không có mục tiêu" or "Chưa tick điều kiện nào!"
 end
-
 -- ==========================================
--- 4. LOGIC HOP SERVER QUA __ServerBrowser
+-- 5. LOGIC HOP SERVER QUA __ServerBrowser
 -- ==========================================
 local isHopping = false
 local function ExecuteServerHop()
@@ -298,6 +441,7 @@ local function ExecuteServerHop()
         if #candidates > 0 then
             local chosen = candidates[math.random(1, math.min(4, #candidates))]
             StatusLabel.Text = string.format("Vào SV: %d/12 người (%s)...", chosen.count, chosen.region)
+            QueueScriptOnTeleport()
             remotes:InvokeServer("teleport", chosen.jobId)
             task.wait(4)
         else
@@ -311,30 +455,84 @@ local function ExecuteServerHop()
     isHopping = false
 end
 -- ==========================================
--- 5. SỰ KIỆN NÚT BẤM & VÒNG LẶP SĂN TỰ ĐỘNG
+-- 6. SỰ KIỆN NÚT BẤM & VÒNG LẶP SĂN TỰ ĐỘNG
 -- ==========================================
 NormalHopBtn.MouseButton1Click:Connect(function()
+    StopTween()
     Config.AutoHop = false
     SaveConfig()
-    AutoHopBtn.BackgroundColor3 = Color3.fromRGB(60, 66, 78)
-    AutoHopBtn.Text = "Auto Săn Sự Kiện: ĐANG TẮT"
+    AutoHopBtn.BackgroundColor3 = Color3.fromRGB(60, 66, 80)
+    AutoHopBtn.Text = "Bắt Đầu Săn Sự Kiện (Auto Hop)"
     ExecuteServerHop()
 end)
 AutoHopBtn.MouseButton1Click:Connect(function()
+    StopTween()
     Config.AutoHop = not Config.AutoHop
     SaveConfig()
-    AutoHopBtn.BackgroundColor3 = Config.AutoHop and Color3.fromRGB(35, 175, 95) or Color3.fromRGB(60, 66, 78)
-    AutoHopBtn.Text = Config.AutoHop and "Auto Săn Sự Kiện: ĐANG BẬT" or "Auto Săn Sự Kiện: ĐANG TẮT"
+    AutoHopBtn.BackgroundColor3 = Config.AutoHop and Color3.fromRGB(35, 175, 95) or Color3.fromRGB(60, 66, 80)
+    AutoHopBtn.Text = Config.AutoHop and "Auto Săn Sự Kiện: ĐANG BẬT" or "Bắt Đầu Săn Sự Kiện (Auto Hop)"
     if not Config.AutoHop then
         StatusLabel.Text = "Đã tạm dừng tự động săn."
         StatusLabel.TextColor3 = Color3.fromRGB(185, 190, 200)
+    end
+end)
+-- Nút Tween Tới Berry (bấm lần nữa để dừng bay)
+local isTweeningBerry = false
+TweenBerryBtn.MouseButton1Click:Connect(function()
+    if isTweeningBerry then
+        StopTween()
+        isTweeningBerry = false
+        TweenBerryBtn.Text = "Tween Tới Berry"
+        StatusLabel.Text = "Đã dừng bay tới Berry."
+        return
+    end
+    local part, name, isRare = FindBestBerry()
+    if part then
+        isTweeningBerry = true
+        TweenBerryBtn.Text = "Dừng Tween Berry"
+        StatusLabel.Text = (isRare and "Đang bay tới Berry Hiếm: " or "Đang bay tới Berry: ") .. tostring(name)
+        StatusLabel.TextColor3 = Color3.fromRGB(255, 170, 240)
+        TweenToCFrame(part.CFrame + Vector3.new(0, 3, 0), function()
+            isTweeningBerry = false
+            TweenBerryBtn.Text = "Tween Tới Berry"
+            StatusLabel.Text = "Đã tới vị trí Berry!"
+        end)
+    else
+        StatusLabel.Text = "Không tìm thấy bụi Berry nào gần đây!"
+        StatusLabel.TextColor3 = Color3.fromRGB(255, 130, 110)
+    end
+end)
+-- Nút Tween Tới Mirage Island (bấm lần nữa để dừng bay)
+local isTweeningMirage = false
+TweenMirageBtn.MouseButton1Click:Connect(function()
+    if isTweeningMirage then
+        StopTween()
+        isTweeningMirage = false
+        TweenMirageBtn.Text = "Tween Tới Mirage"
+        StatusLabel.Text = "Đã dừng bay tới Mirage."
+        return
+    end
+    local miragePart = FindMiragePart()
+    if miragePart then
+        isTweeningMirage = true
+        TweenMirageBtn.Text = "Dừng Tween Mirage"
+        StatusLabel.Text = "Đang bay tới Đảo Bí Ẩn..."
+        StatusLabel.TextColor3 = Color3.fromRGB(120, 235, 255)
+        TweenToCFrame(miragePart.CFrame + Vector3.new(0, 120, 0), function()
+            isTweeningMirage = false
+            TweenMirageBtn.Text = "Tween Tới Mirage"
+            StatusLabel.Text = "Đã tới Đảo Bí Ẩn!"
+        end)
+    else
+        StatusLabel.Text = "Server này hiện chưa có Mirage Island!"
+        StatusLabel.TextColor3 = Color3.fromRGB(255, 130, 110)
     end
 end)
 local minimized = false
 MinBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     Content.Visible = not minimized
-    MainFrame.Size = minimized and UDim2.new(0, 280, 0, 34) or UDim2.new(0, 280, 0, 345)
+    MainFrame.Size = minimized and UDim2.new(0, 290, 0, 34) or UDim2.new(0, 290, 0, 475)
     MinBtn.Text = minimized and "+" or "-"
 end)
 task.spawn(function()
@@ -345,8 +543,8 @@ task.spawn(function()
             if matched then
                 Config.AutoHop = false
                 SaveConfig()
-                AutoHopBtn.BackgroundColor3 = Color3.fromRGB(60, 66, 78)
-                AutoHopBtn.Text = "Auto Săn Sự Kiện: ĐÃ TÌM THẤY!"
+                AutoHopBtn.BackgroundColor3 = Color3.fromRGB(60, 66, 80)
+                AutoHopBtn.Text = "ĐÃ TÌM THẤY MỤC TIÊU!"
                 StatusLabel.Text = "TRÚNG: " .. reason
                 StatusLabel.TextColor3 = Color3.fromRGB(100, 255, 140)
                 pcall(function()
