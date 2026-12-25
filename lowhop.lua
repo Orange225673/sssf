@@ -4,19 +4,21 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local CoreGui = game:GetService("CoreGui")
+local TeleportService = game:GetService("TeleportService")
 
 -- ==========================================
 -- 1. CẤU HÌNH & LƯU TRẠNG THÁI (AUTO EXECUTE)
 -- ==========================================
 local ConfigFile = "BF_EventHunter_V2.json"
 local Config = {
-AutoHop      = false,
-NearFullMoon = false, -- Chuẩn bị Full Moon (vẫn đang ban ngày)
-Server4Hours = false, -- Server hoạt động > 4 tiếng
-BigBosses    = false, -- rip_indra, Katakuri, Dough King, Tyrant
-MirageIsland = false, -- Đảo Bí Ẩn (Mirage Island)
-RareHaki     = false, -- Haki Hiếm (Trắng / Hồng / Đỏ)
-RareBerry    = false  -- Berry Hiếm (Hồng / Đỏ / Trắng)
+    AutoHop      = false,
+    NearFullMoon = false, -- Chuẩn bị Full Moon (vẫn đang ban ngày)
+    Server4Hours = false, -- Server hoạt động > 4 tiếng
+    BigBosses    = false, -- rip_indra, Katakuri, Dough King, Tyrant
+    MirageIsland = false, -- Đảo Bí Ẩn (Mirage Island)
+    RareHaki     = false, -- Haki Hiếm (Trắng / Hồng / Đỏ)
+    RareBerry    = false, -- Berry Hiếm (Hồng / Đỏ / Trắng)
+    MinPlayers   = 1      -- Cho phép SV công khai từ 1 người trở lên (tránh lỡ SV vắng thật)
 }
 
 if isfile and readfile and isfile(ConfigFile) then
@@ -45,7 +47,7 @@ local ScreenGui = Instance.new("ScreenGui", CoreGui)
 ScreenGui.Name = "BFEventHopGUI"
 
 local MainFrame = Instance.new("Frame", ScreenGui)
-MainFrame.Size = UDim2.new(0, 280, 0, 345)
+MainFrame.Size = UDim2.new(0, 280, 0, 380)
 MainFrame.Position = UDim2.new(0.5, -140, 0.05, 0)
 MainFrame.BackgroundColor3 = Color3.fromRGB(18, 22, 30)
 MainFrame.BorderSizePixel = 0
@@ -61,7 +63,7 @@ local Title = Instance.new("TextLabel", MainFrame)
 Title.Size = UDim2.new(1, -40, 0, 34)
 Title.Position = UDim2.new(0, 12, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "BF Low Hop & Săn Sự Kiện"
+Title.Text = "BF Low Hop & Săn Sự Kiện V2.1"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 13
@@ -102,29 +104,46 @@ AutoHopBtn.TextSize = 12
 AutoHopBtn.Text = Config.AutoHop and "Auto Săn Sự Kiện: ĐANG BẬT" or "Auto Săn Sự Kiện: ĐANG TẮT"
 Instance.new("UICorner", AutoHopBtn).CornerRadius = UDim.new(0, 7)
 
+local MinPlayerBtn = Instance.new("TextButton", Content)
+MinPlayerBtn.Size = UDim2.new(1, -20, 0, 26)
+MinPlayerBtn.Position = UDim2.new(0, 10, 0, 78)
+MinPlayerBtn.BackgroundColor3 = Color3.fromRGB(50, 58, 76)
+MinPlayerBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
+MinPlayerBtn.Font = Enum.Font.GothamSemibold
+MinPlayerBtn.TextSize = 11
+MinPlayerBtn.Text = string.format("Số người tối thiểu: %d+ (Bấm để đổi 1/3)", Config.MinPlayers)
+Instance.new("UICorner", MinPlayerBtn).CornerRadius = UDim.new(0, 6)
+
+MinPlayerBtn.MouseButton1Click:Connect(function()
+    Config.MinPlayers = (Config.MinPlayers == 1) and 3 or 1
+    SaveConfig()
+    MinPlayerBtn.Text = string.format("Số người tối thiểu: %d+ (Bấm để đổi 1/3)", Config.MinPlayers)
+end)
+
 local StatusLabel = Instance.new("TextLabel", Content)
 StatusLabel.Size = UDim2.new(1, -20, 0, 20)
-StatusLabel.Position = UDim2.new(0, 10, 0, 76)
+StatusLabel.Position = UDim2.new(0, 10, 0, 108)
 StatusLabel.BackgroundTransparency = 1
 StatusLabel.Text = "Tick điều kiện muốn săn bên dưới:"
 StatusLabel.TextColor3 = Color3.fromRGB(150, 240, 185)
 StatusLabel.Font = Enum.Font.GothamSemibold
 StatusLabel.TextSize = 11
 StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+StatusLabel.TextTruncate = Enum.TextTruncate.AtEnd
 
 local ToggleList = {
-{label = "Chuẩn bị Full Moon (Đang sáng)",      key = "NearFullMoon"},
-{label = "Server hơn 4 tiếng (>4h)",            key = "Server4Hours"},
-{label = "Boss Lớn (Indra/Kata/Dough/Tyrant)",  key = "BigBosses"},
-{label = "Đảo Bí Ẩn (Mirage Island)",           key = "MirageIsland"},
-{label = "Haki Hiếm (Trắng / Hồng / Đỏ)",       key = "RareHaki"},
-{label = "Berry Hiếm (Hồng / Đỏ / Trắng)",      key = "RareBerry"}
+    {label = "Chuẩn bị Full Moon (Đang sáng)",      key = "NearFullMoon"},
+    {label = "Server hơn 4 tiếng (>4h)",            key = "Server4Hours"},
+    {label = "Boss Lớn (Indra/Kata/Dough/Tyrant)",  key = "BigBosses"},
+    {label = "Đảo Bí Ẩn (Mirage Island)",           key = "MirageIsland"},
+    {label = "Haki Hiếm (Trắng / Hồng / Đỏ)",       key = "RareHaki"},
+    {label = "Berry Hiếm (Hồng / Đỏ / Trắng)",      key = "RareBerry"}
 }
 
 for i, item in ipairs(ToggleList) do
     local btn = Instance.new("TextButton", Content)
     btn.Size = UDim2.new(1, -20, 0, 28)
-    btn.Position = UDim2.new(0, 10, 0, 100 + (i - 1) * 32)
+    btn.Position = UDim2.new(0, 10, 0, 132 + (i - 1) * 32)
     btn.BackgroundColor3 = Config[item.key] and Color3.fromRGB(40, 140, 100) or Color3.fromRGB(30, 35, 45)
     btn.TextColor3 = Config[item.key] and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(185, 190, 200)
     btn.Font = Enum.Font.GothamSemibold
@@ -146,7 +165,7 @@ for i, item in ipairs(ToggleList) do
 end
 
 -- ==========================================
--- 3. BỘ KIỂM TRA 6 ĐIỀU KIỆN SỰ KIỆN
+-- 3. BỘ KIỂM TRA 6 ĐIỀU KIỆN SỰ KIỆN (ĐÃ VÁ LỖI)
 -- ==========================================
 local function CheckNearFullMoon()
     local clock = Lighting.ClockTime
@@ -160,24 +179,24 @@ local function CheckNearFullMoon()
 end
 
 local function CheckServer4Hours()
-    if workspace.DistributedGameTime >= 14400 then
-        return true, string.format("Server đã mở %.1f tiếng", workspace.DistributedGameTime / 3600)
+    local uptime = workspace.DistributedGameTime
+    if type(uptime) == "number" and uptime >= 14400 then
+        return true, string.format("Server đã mở %.1f tiếng", uptime / 3600)
     end
     return false
 end
 
 local function CheckBigBosses()
-    local targets = {"rip_indra", "cake prince", "dough king", "tyrant of the skies"}
-    for _, folder in ipairs({workspace:FindFirstChild("Enemies"), ReplicatedStorage}) do
-        if folder then
-            for _, obj in ipairs(folder:GetChildren()) do
-                local name = string.lower(obj.Name)
-                for _, kw in ipairs(targets) do
-                    if string.find(name, kw) then
-                        local hum = obj:FindFirstChildOfClass("Humanoid")
-                        if not hum or hum.Health > 0 then
-                            return true, "Có Boss: " .. obj.Name
-                        end
+    local targets = { "rip_indra", "cake prince", "dough king", "tyrant of the skies" }
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        for _, obj in ipairs(enemies:GetChildren()) do
+            local name = string.lower(obj.Name)
+            for _, kw in ipairs(targets) do
+                if string.find(name, kw) then
+                    local hum = obj:FindFirstChildOfClass("Humanoid")
+                    if hum and hum.Health > 0 then
+                        return true, "Có Boss: " .. obj.Name
                     end
                 end
             end
@@ -189,7 +208,10 @@ end
 local function CheckMirageIsland()
     local origin = workspace:FindFirstChild("_WorldOrigin")
     local locs = origin and origin:FindFirstChild("Locations")
-    if (locs and locs:FindFirstChild("Mirage Island")) or workspace:FindFirstChild("Mirage Island", true) then
+    if locs and locs:FindFirstChild("Mirage Island") then
+        return true, "Có Đảo Bí Ẩn (Mirage Island)"
+    end
+    if workspace:FindFirstChild("Mirage Island") then
         return true, "Có Đảo Bí Ẩn (Mirage Island)"
     end
     return false
@@ -197,43 +219,64 @@ end
 
 local function CheckRareHaki()
     local npc = workspace:FindFirstChild("Master of Auras", true) or ReplicatedStorage:FindFirstChild("Master of Auras", true)
-    if npc then
-        for _, desc in ipairs(npc:GetDescendants()) do
-            local n = string.lower(desc.Name)
-            if string.find(n, "snow white") or string.find(n, "winter sky") or string.find(n, "pure red") then
-                return true, "Có Haki Hiếm: " .. desc.Name
-            end
+    if not npc then return false end
+
+    for _, desc in ipairs(npc:GetDescendants()) do
+        local n = string.lower(desc.Name)
+        if string.find(n, "snow white") or string.find(n, "winter sky") or string.find(n, "pure red") then
+            return true, "Có Haki Hiếm: " .. desc.Name
         end
-        return true, "Có NPC Master of Auras (Check Trắng/Hồng/Đỏ)"
     end
     return false
 end
 
+local lastBerryScan = 0
+local cachedBerryMatched = false
+local cachedBerryMsg = ""
+
 local function CheckRareBerry()
-    -- Quét các bụi Berry hiếm: Pink Pig (Hồng), Red Cherry (Đỏ), White Cloud (Trắng)
-    local rareBerries = {"pink pig", "red cherry", "white cloud"}
-    for _, obj in ipairs(workspace:GetDescendants()) do
-        if obj:IsA("Model") or obj:IsA("BasePart") or obj:IsA("StringValue") then
-            local n = string.lower(obj.Name)
-            local val = obj:IsA("StringValue") and string.lower(obj.Value) or ""
-            for _, b in ipairs(rareBerries) do
-                if string.find(n, b) or string.find(val, b) then
-                    return true, "Có Berry Hiếm: " .. (val ~= "" and obj.Value or obj.Name)
+    local now = os.clock()
+    if now - lastBerryScan < 6 then
+        return cachedBerryMatched, cachedBerryMsg
+    end
+    lastBerryScan = now
+
+    local rareBerries = { "pink pig", "red cherry", "white cloud" }
+    local roots = {
+        workspace:FindFirstChild("Map"),
+        workspace:FindFirstChild("_WorldOrigin")
+    }
+
+    for _, root in ipairs(roots) do
+        if root then
+            for _, obj in ipairs(root:GetDescendants()) do
+                if obj:IsA("StringValue") then
+                    local val = string.lower(obj.Value)
+                    for _, b in ipairs(rareBerries) do
+                        if string.find(val, b) then
+                            cachedBerryMatched = true
+                            cachedBerryMsg = "Có Berry Hiếm: " .. obj.Value
+                            return true, cachedBerryMsg
+                        end
+                    end
                 end
             end
         end
     end
+
+    cachedBerryMatched = false
+    cachedBerryMsg = ""
     return false
 end
 
 local function EvaluateServer()
     local checks = {
-    {enabled = Config.NearFullMoon, fn = CheckNearFullMoon},
-    {enabled = Config.Server4Hours, fn = CheckServer4Hours},
-    {enabled = Config.BigBosses,    fn = CheckBigBosses},
-    {enabled = Config.MirageIsland, fn = CheckMirageIsland},
-    {enabled = Config.RareHaki,     fn = CheckRareHaki},
-    {enabled = Config.RareBerry,    fn = CheckRareBerry}
+        {enabled = Config.NearFullMoon, fn = CheckNearFullMoon},
+        {enabled = Config.Server4Hours, fn = CheckServer4Hours},
+        {enabled = Config.BigBosses,    fn = CheckBigBosses},
+        {enabled = Config.MirageIsland, fn = CheckMirageIsland},
+        {enabled = Config.RareHaki,     fn = CheckRareHaki},
+        {enabled = Config.RareBerry,    fn = CheckRareBerry}
     }
 
     local hasAny = false
@@ -248,68 +291,194 @@ local function EvaluateServer()
 end
 
 -- ==========================================
--- 4. LOGIC HOP SERVER QUA __ServerBrowser
+-- 4. LOGIC HOP SERVER QUA __ServerBrowser (BACKOFF 429 + LỌC VIP)
 -- ==========================================
-local isHopping = false
+local HopState = {
+    isHopping = false,
+    backoff = 2,
+    maxBackoff = 30,
+    nextAllowedAt = 0,
+    visited = {}
+}
+
+local function MarkVisited(jobId)
+    if type(jobId) == "string" and jobId ~= "" then
+        HopState.visited[jobId] = os.clock()
+    end
+end
+
+local function IsVisited(jobId)
+    local t = HopState.visited[jobId]
+    if not t then return false end
+    if os.clock() - t > 300 then
+        HopState.visited[jobId] = nil
+        return false
+    end
+    return true
+end
+
+local function IsValidPublicJobId(jobId)
+    if type(jobId) ~= "string" then return false end
+    if jobId == "" or jobId == game.JobId then return false end
+    local low = string.lower(jobId)
+    if string.find(low, "vip") or string.find(low, "private") or string.find(low, "reserved") then
+        return false
+    end
+    return #jobId >= 16
+end
+
+local function ExtractServerCount(info)
+    local preferredKeys = { "Playing", "playing", "PlayerCount", "playerCount", "Count", "count", "Players", "players" }
+    for _, k in ipairs(preferredKeys) do
+        local v = info[k]
+        if type(v) == "number" and v >= 1 and v <= 12 then
+            return v
+        end
+    end
+    return nil
+end
+
+local function IsPrivateServerEntry(info)
+    if info.VipServerId or info.vipServerId or info.PrivateServerId or info.privateServerId then
+        return true
+    end
+    if info.IsVip == true or info.isVip == true or info.Private == true or info.private == true then
+        return true
+    end
+    local access = tostring(info.Access or info.access or info.Type or info.type or ""):lower()
+    if string.find(access, "vip") or string.find(access, "private") then
+        return true
+    end
+    return false
+end
+
+local function FetchPublicServersFromRemote(remotes)
+    local calls = {
+        function() return remotes:InvokeServer("list", 1) end,
+        function() return remotes:InvokeServer("list") end
+    }
+    for _, fn in ipairs(calls) do
+        local ok, res = pcall(fn)
+        if ok and type(res) == "table" then
+            return true, res
+        end
+        if not ok and type(res) == "string" and string.find(res, "429") then
+            return false, "429"
+        end
+    end
+    return false, "fetch_failed"
+end
+
 local function ExecuteServerHop()
-    if isHopping then return end
-    isHopping = true
+    if HopState.isHopping then return end
+    local now = os.clock()
+    if now < HopState.nextAllowedAt then
+        local waitLeft = math.ceil(HopState.nextAllowedAt - now)
+        StatusLabel.Text = string.format("Rate-limit/Cooldown: chờ %ds...", waitLeft)
+        return
+    end
+
+    HopState.isHopping = true
+    MarkVisited(game.JobId)
+
     local remotes = ReplicatedStorage:FindFirstChild("__ServerBrowser")
     if not remotes then
         StatusLabel.Text = "Lỗi: Không thấy __ServerBrowser!"
-        isHopping = false
+        HopState.nextAllowedAt = os.clock() + 5
+        HopState.isHopping = false
         return
     end
+
     StatusLabel.Text = "Đang lấy danh sách SV công khai..."
     StatusLabel.TextColor3 = Color3.fromRGB(255, 220, 110)
-    local ok, rawList = pcall(function() return remotes:InvokeServer("list") end)
-    if ok and type(rawList) == "table" then
-        local candidates = {}
-        local maxAllowed = Config.AutoHop and 10 or 5
-        for key, info in pairs(rawList) do
-            if type(info) == "table" then
-                local jobId = info.JobId or info.id or info.ServerId or (type(key) == "string" and #key > 15 and key)
-                local count = nil
-                for k, v in pairs(info) do
-                    if type(v) == "number" and v >= 1 and v <= 12 then
-                        local kl = string.lower(tostring(k))
-                        if string.find(kl, "count") or string.find(kl, "play") or string.find(kl, "user") or string.find(kl, "num") then
-                            count = v
-                            break
-                        end
-                    end
-                end
-                local region = tostring(info.Region or info.region or info.Location or info.Name or "")
-                if jobId and jobId ~= game.JobId and count and count <= maxAllowed then
-                    table.insert(candidates, {
+
+    local ok, rawListOrErr = FetchPublicServersFromRemote(remotes)
+    if not ok then
+        if rawListOrErr == "429" then
+            StatusLabel.Text = string.format("Dính 429! Backoff %ds...", HopState.backoff)
+            HopState.nextAllowedAt = os.clock() + HopState.backoff
+            HopState.backoff = math.min(HopState.maxBackoff, HopState.backoff * 2)
+        else
+            StatusLabel.Text = "Lỗi lấy danh sách SV, thử lại sau 3s..."
+            HopState.nextAllowedAt = os.clock() + 3
+        end
+        HopState.isHopping = false
+        return
+    end
+
+    HopState.backoff = 2
+
+    local candidates = {}
+    local minPlayers = math.max(1, tonumber(Config.MinPlayers) or 1)
+    local maxAllowed = Config.AutoHop and 10 or 5
+
+    for key, info in pairs(rawListOrErr) do
+        if type(info) == "table" and not IsPrivateServerEntry(info) then
+            local jobId = info.JobId or info.jobId or info.id or info.ServerId
+                or (type(key) == "string" and key or nil)
+            local count = ExtractServerCount(info)
+            local maxPlayers = tonumber(info.MaxPlayers or info.maxPlayers) or 12
+            local region = tostring(info.Region or info.region or info.Location or info.Name or "Unknown")
+
+            if IsValidPublicJobId(jobId)
+                and not IsVisited(jobId)
+                and count
+                and count >= minPlayers
+                and count < maxPlayers
+                and count <= maxAllowed then
+                table.insert(candidates, {
                     jobId = jobId,
                     count = count,
                     region = region,
                     isNear = (string.find(region, "Singapore") or string.find(region, "Hong Kong") or string.find(region, "Tokyo")) ~= nil
-                    })
-                end
+                })
             end
         end
-        table.sort(candidates, function(a, b)
-            if a.count ~= b.count then return a.count < b.count end
-            if a.isNear ~= b.isNear then return a.isNear end
-            return false
-        end)
-        if #candidates > 0 then
-            local chosen = candidates[math.random(1, math.min(4, #candidates))]
-            StatusLabel.Text = string.format("Vào SV: %d/12 người (%s)...", chosen.count, chosen.region)
-            remotes:InvokeServer("teleport", chosen.jobId)
-            task.wait(4)
-        else
-            StatusLabel.Text = "Chưa có phòng phù hợp, thử lại sau 2s..."
-            task.wait(2)
-        end
-    else
-        StatusLabel.Text = "Lỗi danh sách game, thử lại sau 2s..."
-        task.wait(2)
     end
-    isHopping = false
+
+    table.sort(candidates, function(a, b)
+        if a.count ~= b.count then return a.count < b.count end
+        if a.isNear ~= b.isNear then return a.isNear end
+        return false
+    end)
+
+    if #candidates == 0 then
+        table.clear(HopState.visited)
+        MarkVisited(game.JobId)
+        StatusLabel.Text = "Hết SV phù hợp, reset cache & chờ 3s..."
+        HopState.nextAllowedAt = os.clock() + 3
+        HopState.isHopping = false
+        return
+    end
+
+    local poolSize = math.min(4, #candidates)
+    for _ = 1, math.min(3, poolSize) do
+        local chosen = candidates[math.random(1, poolSize)]
+        MarkVisited(chosen.jobId)
+        StatusLabel.Text = string.format("Vào SV: %d/12 (%s)...", chosen.count, chosen.region)
+
+        local teleOk, teleErr = pcall(function()
+            remotes:InvokeServer("teleport", chosen.jobId)
+        end)
+
+        if not teleOk then
+            pcall(function()
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, chosen.jobId)
+            end)
+            if type(teleErr) == "string" and string.find(teleErr, "429") then
+                HopState.nextAllowedAt = os.clock() + HopState.backoff
+                HopState.backoff = math.min(HopState.maxBackoff, HopState.backoff * 2)
+                break
+            end
+        end
+
+        task.wait(2.5)
+    end
+
+    HopState.nextAllowedAt = os.clock() + 2
+    HopState.isHopping = false
 end
+
 -- ==========================================
 -- 5. SỰ KIỆN NÚT BẤM & VÒNG LẶP SĂN TỰ ĐỘNG
 -- ==========================================
@@ -320,6 +489,7 @@ NormalHopBtn.MouseButton1Click:Connect(function()
     AutoHopBtn.Text = "Auto Săn Sự Kiện: ĐANG TẮT"
     ExecuteServerHop()
 end)
+
 AutoHopBtn.MouseButton1Click:Connect(function()
     Config.AutoHop = not Config.AutoHop
     SaveConfig()
@@ -330,13 +500,15 @@ AutoHopBtn.MouseButton1Click:Connect(function()
         StatusLabel.TextColor3 = Color3.fromRGB(185, 190, 200)
     end
 end)
+
 local minimized = false
 MinBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     Content.Visible = not minimized
-    MainFrame.Size = minimized and UDim2.new(0, 280, 0, 34) or UDim2.new(0, 280, 0, 345)
+    MainFrame.Size = minimized and UDim2.new(0, 280, 0, 34) or UDim2.new(0, 280, 0, 380)
     MinBtn.Text = minimized and "+" or "-"
 end)
+
 task.spawn(function()
     task.wait(2.5)
     while ScreenGui and ScreenGui.Parent do
