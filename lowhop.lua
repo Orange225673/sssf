@@ -18,12 +18,16 @@ local Config = {
     AutoHop         = false, -- Chế độ Auto Săn Sự Kiện (thường, max 10 người)
     ComboLowEvent   = false, -- Chế độ BÁ: Vừa ít người (<= 5) vừa có sự kiện
     AutoTweenBerry  = false, -- Tự động Tween tới Berry hiếm khi tìm thấy
+    AutoTweenFruit  = false, -- Tự động Tween tới Trái ác quỷ (Fruit) khi tìm thấy
+    ESPEnabled      = false, -- Bật/Tắt ESP (Fruit / Berry / Boss)
+    TweenSpeed      = 280,   -- Tốc độ Tween (stud/s)
     NearFullMoon    = false, -- Chuẩn bị Full Moon (vẫn đang ban ngày)
-    Server4Hours    = false, -- Server hoạt động > 4 tiếng
+    Server4Hours    = false, -- Server hoạt động > 4 tiếng (14400s - đã xác nhận)
     BigBosses       = false, -- rip_indra, Katakuri, Dough King, Tyrant
     MirageIsland    = false, -- Đảo Bí Ẩn (Mirage Island)
     RareHaki        = false, -- Haki Hiếm (Trắng / Hồng / Đỏ)
     RareBerry       = false, -- Berry Hiếm (Hồng / Đỏ / Trắng)
+    HasFruit        = false, -- Server có Trái ác quỷ spawn trên map
     MinPlayers      = 1      -- Cho phép SV công khai từ 1 người trở lên (bấm nút để đổi 1/3)
 }
 
@@ -36,6 +40,8 @@ if isfile and readfile and isfile(ConfigFile) then
     end
 end
 
+Config.TweenSpeed = math.clamp(tonumber(Config.TweenSpeed) or 280, 50, 1000)
+
 local function SaveConfig()
     if writefile then
         pcall(function() writefile(ConfigFile, HttpService:JSONEncode(Config)) end)
@@ -43,7 +49,7 @@ local function SaveConfig()
 end
 
 -- ==========================================
--- 2. GIAO DIỆN GỌN ĐẸP (UI V2.2)
+-- 2. GIAO DIỆN GỌN ĐẸP (UI V2.3)
 -- ==========================================
 if CoreGui:FindFirstChild("BFEventHopGUI") then
     CoreGui.BFEventHopGUI:Destroy()
@@ -53,8 +59,8 @@ local ScreenGui = Instance.new("ScreenGui", CoreGui)
 ScreenGui.Name = "BFEventHopGUI"
 
 local MainFrame = Instance.new("Frame", ScreenGui)
-MainFrame.Size = UDim2.new(0, 290, 0, 456)
-MainFrame.Position = UDim2.new(0.5, -145, 0.05, 0)
+MainFrame.Size = UDim2.new(0, 300, 0, 558)
+MainFrame.Position = UDim2.new(0.5, -150, 0.04, 0)
 MainFrame.BackgroundColor3 = Color3.fromRGB(18, 22, 30)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
@@ -69,7 +75,7 @@ local Title = Instance.new("TextLabel", MainFrame)
 Title.Size = UDim2.new(1, -40, 0, 34)
 Title.Position = UDim2.new(0, 12, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "BF Low Hop & Săn Sự Kiện V2.2"
+Title.Text = "BF Low Hop & Săn Sự Kiện V2.3"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 13
@@ -91,7 +97,7 @@ Content.Position = UDim2.new(0, 0, 0, 36)
 Content.BackgroundTransparency = 1
 
 local NormalHopBtn = Instance.new("TextButton", Content)
-NormalHopBtn.Size = UDim2.new(1, -20, 0, 32)
+NormalHopBtn.Size = UDim2.new(1, -20, 0, 30)
 NormalHopBtn.Position = UDim2.new(0, 10, 0, 2)
 NormalHopBtn.BackgroundColor3 = Color3.fromRGB(40, 115, 225)
 NormalHopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -101,8 +107,8 @@ NormalHopBtn.Text = "Hop SV Ít Người Thường (1 Lần)"
 Instance.new("UICorner", NormalHopBtn).CornerRadius = UDim.new(0, 7)
 
 local ComboHopBtn = Instance.new("TextButton", Content)
-ComboHopBtn.Size = UDim2.new(1, -20, 0, 32)
-ComboHopBtn.Position = UDim2.new(0, 10, 0, 40)
+ComboHopBtn.Size = UDim2.new(1, -20, 0, 30)
+ComboHopBtn.Position = UDim2.new(0, 10, 0, 38)
 ComboHopBtn.BackgroundColor3 = Config.ComboLowEvent and Color3.fromRGB(215, 115, 30) or Color3.fromRGB(68, 56, 78)
 ComboHopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 ComboHopBtn.Font = Enum.Font.GothamBold
@@ -111,8 +117,8 @@ ComboHopBtn.Text = Config.ComboLowEvent and "SV Ít + Sự Kiện (<=5): ĐANG B
 Instance.new("UICorner", ComboHopBtn).CornerRadius = UDim.new(0, 7)
 
 local AutoHopBtn = Instance.new("TextButton", Content)
-AutoHopBtn.Size = UDim2.new(1, -20, 0, 32)
-AutoHopBtn.Position = UDim2.new(0, 10, 0, 78)
+AutoHopBtn.Size = UDim2.new(1, -20, 0, 30)
+AutoHopBtn.Position = UDim2.new(0, 10, 0, 74)
 AutoHopBtn.BackgroundColor3 = Config.AutoHop and Color3.fromRGB(35, 175, 95) or Color3.fromRGB(60, 66, 78)
 AutoHopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 AutoHopBtn.Font = Enum.Font.GothamBold
@@ -122,7 +128,7 @@ Instance.new("UICorner", AutoHopBtn).CornerRadius = UDim.new(0, 7)
 
 local MinPlayerBtn = Instance.new("TextButton", Content)
 MinPlayerBtn.Size = UDim2.new(1, -20, 0, 26)
-MinPlayerBtn.Position = UDim2.new(0, 10, 0, 116)
+MinPlayerBtn.Position = UDim2.new(0, 10, 0, 110)
 MinPlayerBtn.BackgroundColor3 = Color3.fromRGB(50, 58, 76)
 MinPlayerBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
 MinPlayerBtn.Font = Enum.Font.GothamSemibold
@@ -136,19 +142,69 @@ MinPlayerBtn.MouseButton1Click:Connect(function()
     MinPlayerBtn.Text = string.format("Số người tối thiểu: %d+ (Bấm để đổi 1/3)", Config.MinPlayers)
 end)
 
+-- Ô nhập chỉnh tốc độ Tween (mặc định 280 stud/s)
+local SpeedRow = Instance.new("Frame", Content)
+SpeedRow.Size = UDim2.new(1, -20, 0, 26)
+SpeedRow.Position = UDim2.new(0, 10, 0, 142)
+SpeedRow.BackgroundColor3 = Color3.fromRGB(28, 34, 46)
+Instance.new("UICorner", SpeedRow).CornerRadius = UDim.new(0, 6)
+
+local SpeedLabel = Instance.new("TextLabel", SpeedRow)
+SpeedLabel.Size = UDim2.new(0, 150, 1, 0)
+SpeedLabel.Position = UDim2.new(0, 8, 0, 0)
+SpeedLabel.BackgroundTransparency = 1
+SpeedLabel.Text = "Tốc độ Tween (stud/s):"
+SpeedLabel.TextColor3 = Color3.fromRGB(210, 225, 245)
+SpeedLabel.Font = Enum.Font.GothamSemibold
+SpeedLabel.TextSize = 11
+SpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local SpeedBox = Instance.new("TextBox", SpeedRow)
+SpeedBox.Size = UDim2.new(0, 68, 0, 20)
+SpeedBox.Position = UDim2.new(1, -74, 0.5, -10)
+SpeedBox.BackgroundColor3 = Color3.fromRGB(45, 55, 75)
+SpeedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpeedBox.Font = Enum.Font.GothamBold
+SpeedBox.TextSize = 11
+SpeedBox.Text = tostring(Config.TweenSpeed)
+SpeedBox.ClearTextOnFocus = false
+Instance.new("UICorner", SpeedBox).CornerRadius = UDim.new(0, 4)
+
+-- Hàng nút Tween Berry & Tween Fruit
 local TweenBerryBtn = Instance.new("TextButton", Content)
-TweenBerryBtn.Size = UDim2.new(1, -20, 0, 28)
-TweenBerryBtn.Position = UDim2.new(0, 10, 0, 148)
+TweenBerryBtn.Size = UDim2.new(0.5, -13, 0, 28)
+TweenBerryBtn.Position = UDim2.new(0, 10, 0, 174)
 TweenBerryBtn.BackgroundColor3 = Config.AutoTweenBerry and Color3.fromRGB(165, 65, 165) or Color3.fromRGB(45, 40, 58)
 TweenBerryBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 TweenBerryBtn.Font = Enum.Font.GothamBold
 TweenBerryBtn.TextSize = 11
-TweenBerryBtn.Text = Config.AutoTweenBerry and "Tween Tới Berry Hiếm: ĐANG BẬT" or "Tween Tới Berry Hiếm (Bấm để đi ngay)"
+TweenBerryBtn.Text = Config.AutoTweenBerry and "Tween Berry: BẬT" or "Tween Berry: TẮT"
 Instance.new("UICorner", TweenBerryBtn).CornerRadius = UDim.new(0, 6)
+
+local TweenFruitBtn = Instance.new("TextButton", Content)
+TweenFruitBtn.Size = UDim2.new(0.5, -13, 0, 28)
+TweenFruitBtn.Position = UDim2.new(0.5, 3, 0, 174)
+TweenFruitBtn.BackgroundColor3 = Config.AutoTweenFruit and Color3.fromRGB(220, 130, 30) or Color3.fromRGB(58, 46, 36)
+TweenFruitBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+TweenFruitBtn.Font = Enum.Font.GothamBold
+TweenFruitBtn.TextSize = 11
+TweenFruitBtn.Text = Config.AutoTweenFruit and "Tween Trái: BẬT" or "Tween Trái: TẮT"
+Instance.new("UICorner", TweenFruitBtn).CornerRadius = UDim.new(0, 6)
+
+-- Nút ESP
+local ESPBtn = Instance.new("TextButton", Content)
+ESPBtn.Size = UDim2.new(1, -20, 0, 26)
+ESPBtn.Position = UDim2.new(0, 10, 0, 208)
+ESPBtn.BackgroundColor3 = Config.ESPEnabled and Color3.fromRGB(30, 160, 180) or Color3.fromRGB(40, 48, 62)
+ESPBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ESPBtn.Font = Enum.Font.GothamBold
+ESPBtn.TextSize = 11
+ESPBtn.Text = Config.ESPEnabled and "ESP (Trái / Berry / Boss): ĐANG BẬT" or "ESP (Trái / Berry / Boss): ĐANG TẮT"
+Instance.new("UICorner", ESPBtn).CornerRadius = UDim.new(0, 6)
 
 local StatusLabel = Instance.new("TextLabel", Content)
 StatusLabel.Size = UDim2.new(1, -20, 0, 20)
-StatusLabel.Position = UDim2.new(0, 10, 0, 182)
+StatusLabel.Position = UDim2.new(0, 10, 0, 240)
 StatusLabel.BackgroundTransparency = 1
 StatusLabel.Text = "Tick điều kiện muốn săn bên dưới:"
 StatusLabel.TextColor3 = Color3.fromRGB(150, 240, 185)
@@ -163,13 +219,14 @@ local ToggleList = {
     {label = "Boss Lớn (Indra/Kata/Dough/Tyrant)",  key = "BigBosses"},
     {label = "Đảo Bí Ẩn (Mirage Island)",           key = "MirageIsland"},
     {label = "Haki Hiếm (Trắng / Hồng / Đỏ)",       key = "RareHaki"},
-    {label = "Berry Hiếm (Hồng / Đỏ / Trắng)",      key = "RareBerry"}
+    {label = "Berry Hiếm (Hồng / Đỏ / Trắng)",      key = "RareBerry"},
+    {label = "Server có Trái Ác Quỷ (Fruit)",       key = "HasFruit"}
 }
 
 for i, item in ipairs(ToggleList) do
     local btn = Instance.new("TextButton", Content)
     btn.Size = UDim2.new(1, -20, 0, 28)
-    btn.Position = UDim2.new(0, 10, 0, 206 + (i - 1) * 32)
+    btn.Position = UDim2.new(0, 10, 0, 264 + (i - 1) * 32)
     btn.BackgroundColor3 = Config[item.key] and Color3.fromRGB(40, 140, 100) or Color3.fromRGB(30, 35, 45)
     btn.TextColor3 = Config[item.key] and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(185, 190, 200)
     btn.Font = Enum.Font.GothamSemibold
@@ -191,7 +248,7 @@ for i, item in ipairs(ToggleList) do
 end
 
 -- ==========================================
--- 3. TWEEN TỚI BERRY HIẾM
+-- 3. HỆ THỐNG TWEEN (BERRY & TRÁI ÁC QUỶ) + ESP
 -- ==========================================
 local ActiveTween = nil
 local lastBerryScan = 0
@@ -204,35 +261,39 @@ local function GetWorldPositionFromObj(obj)
     if obj:IsA("BasePart") then
         return obj.Position
     elseif obj:IsA("Model") then
-        local part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+        local part = obj.PrimaryPart or obj:FindFirstChild("Handle") or obj:FindFirstChildWhichIsA("BasePart", true)
         return part and part.Position or nil
+    elseif obj:IsA("Tool") then
+        local handle = obj:FindFirstChild("Handle") or obj:FindFirstChildWhichIsA("BasePart", true)
+        return handle and handle.Position or nil
     elseif obj:IsA("StringValue") and obj.Parent then
         return GetWorldPositionFromObj(obj.Parent)
     end
     return nil
 end
 
-local function StopBerryTween()
+local function StopActiveTween()
     if ActiveTween then
         pcall(function() ActiveTween:Cancel() end)
         ActiveTween = nil
     end
 end
 
-local function TweenToPosition(targetPos, speed)
+local function TweenToPosition(targetPos)
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     if not hrp then return false, "Không thấy HumanoidRootPart" end
 
-    StopBerryTween()
+    StopActiveTween()
+    local speed = math.clamp(tonumber(Config.TweenSpeed) or 280, 50, 1000)
     local dest = targetPos + Vector3.new(0, 4, 0)
     local dist = (hrp.Position - dest).Magnitude
-    local duration = math.clamp(dist / (speed or 280), 0.3, 120)
+    local duration = math.clamp(dist / speed, 0.25, 180)
 
     local info = TweenInfo.new(duration, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
     ActiveTween = TweenService:Create(hrp, info, { CFrame = CFrame.new(dest) })
     ActiveTween:Play()
-    return true, string.format("Đang Tween (%.0fm)...", dist)
+    return true, string.format("Tween %.0fm @ %d stud/s", dist, speed)
 end
 
 local function ScanRareBerry(force)
@@ -272,8 +333,97 @@ local function ScanRareBerry(force)
     return false, "", nil
 end
 
+local function ScanSpawnedFruits()
+    local fruits = {}
+    for _, obj in ipairs(workspace:GetChildren()) do
+        if (obj:IsA("Tool") or obj:IsA("Model")) and string.find(string.lower(obj.Name), "fruit") then
+            local pos = GetWorldPositionFromObj(obj)
+            if pos then
+                table.insert(fruits, { obj = obj, name = obj.Name, pos = pos })
+            end
+        end
+    end
+    return fruits
+end
+
+-- Quản lý ESP (BillboardGui)
+local ESPFolder = Instance.new("Folder")
+ESPFolder.Name = "BFEventHunter_ESP"
+ESPFolder.Parent = CoreGui
+
+local function ClearESP()
+    for _, child in ipairs(ESPFolder:GetChildren()) do
+        child:Destroy()
+    end
+end
+
+local function AddESPLabel(adornee, text, color)
+    if not adornee then return end
+    local bb = Instance.new("BillboardGui")
+    bb.Size = UDim2.new(0, 140, 0, 26)
+    bb.StudsOffset = Vector3.new(0, 3.5, 0)
+    bb.AlwaysOnTop = true
+    bb.Adornee = adornee
+    bb.Parent = ESPFolder
+
+    local lbl = Instance.new("TextLabel", bb)
+    lbl.Size = UDim2.new(1, 0, 1, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = text
+    lbl.TextColor3 = color
+    lbl.TextStrokeTransparency = 0.2
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 11
+end
+
+local function RefreshESP()
+    ClearESP()
+    if not Config.ESPEnabled then return end
+
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+
+    -- ESP Trái Ác Quỷ
+    for _, f in ipairs(ScanSpawnedFruits()) do
+        local dist = hrp and math.floor((hrp.Position - f.pos).Magnitude) or 0
+        local adornee = f.obj:FindFirstChild("Handle") or f.obj:FindFirstChildWhichIsA("BasePart", true)
+        AddESPLabel(adornee, string.format("[TRÁI] %s (%dm)", f.name, dist), Color3.fromRGB(255, 200, 70))
+    end
+
+    -- ESP Berry Hiếm
+    local bOk, bMsg, bTarget = ScanRareBerry(false)
+    if bOk and bTarget then
+        local bPos = GetWorldPositionFromObj(bTarget)
+        local adornee = (bTarget:IsA("StringValue") and bTarget.Parent and (bTarget.Parent:IsA("BasePart") and bTarget.Parent or bTarget.Parent:FindFirstChildWhichIsA("BasePart", true))) or nil
+        if adornee and bPos then
+            local dist = hrp and math.floor((hrp.Position - bPos).Magnitude) or 0
+            AddESPLabel(adornee, string.format("[BERRY] %s (%dm)", bTarget.Value, dist), Color3.fromRGB(255, 110, 230))
+        end
+    end
+
+    -- ESP Boss Lớn
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        local targets = { "rip_indra", "cake prince", "dough king", "tyrant of the skies" }
+        for _, obj in ipairs(enemies:GetChildren()) do
+            local name = string.lower(obj.Name)
+            for _, kw in ipairs(targets) do
+                if string.find(name, kw) then
+                    local hum = obj:FindFirstChildOfClass("Humanoid")
+                    local root = obj:FindFirstChild("HumanoidRootPart") or obj:FindFirstChildWhichIsA("BasePart", true)
+                    if hum and hum.Health > 0 and root then
+                        local dist = hrp and math.floor((hrp.Position - root.Position).Magnitude) or 0
+                        AddESPLabel(root, string.format("[BOSS] %s (%dm)", obj.Name, dist), Color3.fromRGB(255, 85, 85))
+                    end
+                    break
+                end
+            end
+        end
+    end
+end
+
 -- ==========================================
--- 4. BỘ KIỂM TRA 6 ĐIỀU KIỆN SỰ KIỆN
+-- 4. BỘ KIỂM TRA 7 ĐIỀU KIỆN SỰ KIỆN
 -- ==========================================
 local function CheckNearFullMoon()
     local clock = Lighting.ClockTime
@@ -343,6 +493,14 @@ local function CheckRareBerry()
     return matched, msg
 end
 
+local function CheckHasFruit()
+    local fruits = ScanSpawnedFruits()
+    if #fruits > 0 then
+        return true, "Có Trái: " .. fruits[1].name
+    end
+    return false
+end
+
 local function EvaluateServer()
     local checks = {
         {enabled = Config.NearFullMoon, fn = CheckNearFullMoon},
@@ -350,7 +508,8 @@ local function EvaluateServer()
         {enabled = Config.BigBosses,    fn = CheckBigBosses},
         {enabled = Config.MirageIsland, fn = CheckMirageIsland},
         {enabled = Config.RareHaki,     fn = CheckRareHaki},
-        {enabled = Config.RareBerry,    fn = CheckRareBerry}
+        {enabled = Config.RareBerry,    fn = CheckRareBerry},
+        {enabled = Config.HasFruit,     fn = CheckHasFruit}
     }
 
     local hasAny = false
@@ -452,7 +611,7 @@ local function ExecuteServerHop(maxPlayersOverride)
         return
     end
 
-    StopBerryTween()
+    StopActiveTween()
     HopState.isHopping = true
     MarkVisited(game.JobId)
 
@@ -555,7 +714,7 @@ local function ExecuteServerHop(maxPlayersOverride)
 end
 
 -- ==========================================
--- 6. SỰ KIỆN NÚT BẤM & VÒNG LẶP SĂN TỰ ĐỘNG
+-- 6. SỰ KIỆN NÚT BẤM & VÒNG LẶP SĂN TỰ ĐỘNG / ESP
 -- ==========================================
 local function RefreshModeButtons()
     ComboHopBtn.BackgroundColor3 = Config.ComboLowEvent and Color3.fromRGB(215, 115, 30) or Color3.fromRGB(68, 56, 78)
@@ -565,8 +724,25 @@ local function RefreshModeButtons()
     AutoHopBtn.Text = Config.AutoHop and "Auto Săn Sự Kiện: ĐANG BẬT" or "Auto Săn Sự Kiện: ĐANG TẮT"
 
     TweenBerryBtn.BackgroundColor3 = Config.AutoTweenBerry and Color3.fromRGB(165, 65, 165) or Color3.fromRGB(45, 40, 58)
-    TweenBerryBtn.Text = Config.AutoTweenBerry and "Tween Tới Berry Hiếm: ĐANG BẬT" or "Tween Tới Berry Hiếm (Bấm để đi ngay)"
+    TweenBerryBtn.Text = Config.AutoTweenBerry and "Tween Berry: BẬT" or "Tween Berry: TẮT"
+
+    TweenFruitBtn.BackgroundColor3 = Config.AutoTweenFruit and Color3.fromRGB(220, 130, 30) or Color3.fromRGB(58, 46, 36)
+    TweenFruitBtn.Text = Config.AutoTweenFruit and "Tween Trái: BẬT" or "Tween Trái: TẮT"
+
+    ESPBtn.BackgroundColor3 = Config.ESPEnabled and Color3.fromRGB(30, 160, 180) or Color3.fromRGB(40, 48, 62)
+    ESPBtn.Text = Config.ESPEnabled and "ESP (Trái / Berry / Boss): ĐANG BẬT" or "ESP (Trái / Berry / Boss): ĐANG TẮT"
 end
+
+SpeedBox.FocusLost:Connect(function()
+    local val = tonumber(SpeedBox.Text)
+    if val then
+        Config.TweenSpeed = math.clamp(math.floor(val), 50, 1000)
+        SaveConfig()
+        StatusLabel.Text = string.format("Đã chỉnh tốc độ Tween: %d stud/s", Config.TweenSpeed)
+        StatusLabel.TextColor3 = Color3.fromRGB(150, 240, 185)
+    end
+    SpeedBox.Text = tostring(Config.TweenSpeed)
+end)
 
 NormalHopBtn.MouseButton1Click:Connect(function()
     Config.AutoHop = false
@@ -612,7 +788,7 @@ TweenBerryBtn.MouseButton1Click:Connect(function()
         if matched and targetObj then
             local pos = GetWorldPositionFromObj(targetObj)
             if pos then
-                local _, tMsg = TweenToPosition(pos, 280)
+                local _, tMsg = TweenToPosition(pos)
                 StatusLabel.Text = msg .. " | " .. tMsg
                 StatusLabel.TextColor3 = Color3.fromRGB(235, 150, 255)
             else
@@ -624,20 +800,63 @@ TweenBerryBtn.MouseButton1Click:Connect(function()
             StatusLabel.TextColor3 = Color3.fromRGB(255, 190, 100)
         end
     else
-        StopBerryTween()
+        StopActiveTween()
         StatusLabel.Text = "Đã dừng Tween tới Berry."
         StatusLabel.TextColor3 = Color3.fromRGB(185, 190, 200)
     end
+end)
+
+TweenFruitBtn.MouseButton1Click:Connect(function()
+    Config.AutoTweenFruit = not Config.AutoTweenFruit
+    SaveConfig()
+    RefreshModeButtons()
+
+    if Config.AutoTweenFruit then
+        local fruits = ScanSpawnedFruits()
+        if #fruits > 0 then
+            local _, tMsg = TweenToPosition(fruits[1].pos)
+            StatusLabel.Text = "Trái: " .. fruits[1].name .. " | " .. tMsg
+            StatusLabel.TextColor3 = Color3.fromRGB(255, 210, 110)
+        else
+            StatusLabel.Text = "Chưa thấy Trái ác quỷ nào trên map."
+            StatusLabel.TextColor3 = Color3.fromRGB(255, 190, 100)
+        end
+    else
+        StopActiveTween()
+        StatusLabel.Text = "Đã dừng Tween tới Trái."
+        StatusLabel.TextColor3 = Color3.fromRGB(185, 190, 200)
+    end
+end)
+
+ESPBtn.MouseButton1Click:Connect(function()
+    Config.ESPEnabled = not Config.ESPEnabled
+    SaveConfig()
+    RefreshModeButtons()
+    RefreshESP()
+    StatusLabel.Text = Config.ESPEnabled and "Đã bật ESP (Trái / Berry / Boss)." or "Đã tắt ESP."
+    StatusLabel.TextColor3 = Color3.fromRGB(120, 225, 245)
 end)
 
 local minimized = false
 MinBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     Content.Visible = not minimized
-    MainFrame.Size = minimized and UDim2.new(0, 290, 0, 34) or UDim2.new(0, 290, 0, 456)
+    MainFrame.Size = minimized and UDim2.new(0, 300, 0, 34) or UDim2.new(0, 300, 0, 558)
     MinBtn.Text = minimized and "+" or "-"
 end)
 
+-- Vòng lặp cập nhật ESP (mỗi 2.5s)
+task.spawn(function()
+    while ScreenGui and ScreenGui.Parent do
+        if Config.ESPEnabled then
+            pcall(RefreshESP)
+        end
+        task.wait(2.5)
+    end
+    ClearESP()
+end)
+
+-- Vòng lặp săn sự kiện tự động
 task.spawn(function()
     task.wait(2.5)
     while ScreenGui and ScreenGui.Parent do
@@ -656,12 +875,14 @@ task.spawn(function()
                 StatusLabel.Text = string.format("TRÚNG (%d ng): %s", playerCount, reason)
                 StatusLabel.TextColor3 = Color3.fromRGB(100, 255, 140)
 
-                if Config.AutoTweenBerry and string.find(string.lower(reason), "berry") then
+                local lowerReason = string.lower(reason)
+                if Config.AutoTweenBerry and string.find(lowerReason, "berry") then
                     local _, _, targetObj = ScanRareBerry(true)
                     local pos = GetWorldPositionFromObj(targetObj)
-                    if pos then
-                        TweenToPosition(pos, 280)
-                    end
+                    if pos then TweenToPosition(pos) end
+                elseif Config.AutoTweenFruit and string.find(lowerReason, "trái") then
+                    local fruits = ScanSpawnedFruits()
+                    if #fruits > 0 then TweenToPosition(fruits[1].pos) end
                 end
 
                 pcall(function()
