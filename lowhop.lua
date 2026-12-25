@@ -1,24 +1,30 @@
 repeat task.wait() until game:IsLoaded()
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local CoreGui = game:GetService("CoreGui")
 local TeleportService = game:GetService("TeleportService")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
 
 -- ==========================================
 -- 1. CẤU HÌNH & LƯU TRẠNG THÁI (AUTO EXECUTE)
 -- ==========================================
 local ConfigFile = "BF_EventHunter_V2.json"
 local Config = {
-    AutoHop      = false,
-    NearFullMoon = false, -- Chuẩn bị Full Moon (vẫn đang ban ngày)
-    Server4Hours = false, -- Server hoạt động > 4 tiếng
-    BigBosses    = false, -- rip_indra, Katakuri, Dough King, Tyrant
-    MirageIsland = false, -- Đảo Bí Ẩn (Mirage Island)
-    RareHaki     = false, -- Haki Hiếm (Trắng / Hồng / Đỏ)
-    RareBerry    = false, -- Berry Hiếm (Hồng / Đỏ / Trắng)
-    MinPlayers   = 1      -- Cho phép SV công khai từ 1 người trở lên (tránh lỡ SV vắng thật)
+    AutoHop         = false, -- Chế độ Auto Săn Sự Kiện (thường, max 10 người)
+    ComboLowEvent   = false, -- Chế độ BÁ: Vừa ít người (<= 5) vừa có sự kiện
+    AutoTweenBerry  = false, -- Tự động Tween tới Berry hiếm khi tìm thấy
+    NearFullMoon    = false, -- Chuẩn bị Full Moon (vẫn đang ban ngày)
+    Server4Hours    = false, -- Server hoạt động > 4 tiếng
+    BigBosses       = false, -- rip_indra, Katakuri, Dough King, Tyrant
+    MirageIsland    = false, -- Đảo Bí Ẩn (Mirage Island)
+    RareHaki        = false, -- Haki Hiếm (Trắng / Hồng / Đỏ)
+    RareBerry       = false, -- Berry Hiếm (Hồng / Đỏ / Trắng)
+    MinPlayers      = 1      -- Cho phép SV công khai từ 1 người trở lên (bấm nút để đổi 1/3)
 }
 
 if isfile and readfile and isfile(ConfigFile) then
@@ -37,7 +43,7 @@ local function SaveConfig()
 end
 
 -- ==========================================
--- 2. GIAO DIỆN GỌN ĐẸP (UI)
+-- 2. GIAO DIỆN GỌN ĐẸP (UI V2.2)
 -- ==========================================
 if CoreGui:FindFirstChild("BFEventHopGUI") then
     CoreGui.BFEventHopGUI:Destroy()
@@ -47,8 +53,8 @@ local ScreenGui = Instance.new("ScreenGui", CoreGui)
 ScreenGui.Name = "BFEventHopGUI"
 
 local MainFrame = Instance.new("Frame", ScreenGui)
-MainFrame.Size = UDim2.new(0, 280, 0, 380)
-MainFrame.Position = UDim2.new(0.5, -140, 0.05, 0)
+MainFrame.Size = UDim2.new(0, 290, 0, 456)
+MainFrame.Position = UDim2.new(0.5, -145, 0.05, 0)
 MainFrame.BackgroundColor3 = Color3.fromRGB(18, 22, 30)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
@@ -63,7 +69,7 @@ local Title = Instance.new("TextLabel", MainFrame)
 Title.Size = UDim2.new(1, -40, 0, 34)
 Title.Position = UDim2.new(0, 12, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "BF Low Hop & Săn Sự Kiện V2.1"
+Title.Text = "BF Low Hop & Săn Sự Kiện V2.2"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 13
@@ -94,9 +100,19 @@ NormalHopBtn.TextSize = 12
 NormalHopBtn.Text = "Hop SV Ít Người Thường (1 Lần)"
 Instance.new("UICorner", NormalHopBtn).CornerRadius = UDim.new(0, 7)
 
+local ComboHopBtn = Instance.new("TextButton", Content)
+ComboHopBtn.Size = UDim2.new(1, -20, 0, 32)
+ComboHopBtn.Position = UDim2.new(0, 10, 0, 40)
+ComboHopBtn.BackgroundColor3 = Config.ComboLowEvent and Color3.fromRGB(215, 115, 30) or Color3.fromRGB(68, 56, 78)
+ComboHopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ComboHopBtn.Font = Enum.Font.GothamBold
+ComboHopBtn.TextSize = 12
+ComboHopBtn.Text = Config.ComboLowEvent and "SV Ít + Sự Kiện (<=5): ĐANG BẬT" or "SV Ít + Sự Kiện (<=5): ĐANG TẮT"
+Instance.new("UICorner", ComboHopBtn).CornerRadius = UDim.new(0, 7)
+
 local AutoHopBtn = Instance.new("TextButton", Content)
 AutoHopBtn.Size = UDim2.new(1, -20, 0, 32)
-AutoHopBtn.Position = UDim2.new(0, 10, 0, 40)
+AutoHopBtn.Position = UDim2.new(0, 10, 0, 78)
 AutoHopBtn.BackgroundColor3 = Config.AutoHop and Color3.fromRGB(35, 175, 95) or Color3.fromRGB(60, 66, 78)
 AutoHopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 AutoHopBtn.Font = Enum.Font.GothamBold
@@ -106,7 +122,7 @@ Instance.new("UICorner", AutoHopBtn).CornerRadius = UDim.new(0, 7)
 
 local MinPlayerBtn = Instance.new("TextButton", Content)
 MinPlayerBtn.Size = UDim2.new(1, -20, 0, 26)
-MinPlayerBtn.Position = UDim2.new(0, 10, 0, 78)
+MinPlayerBtn.Position = UDim2.new(0, 10, 0, 116)
 MinPlayerBtn.BackgroundColor3 = Color3.fromRGB(50, 58, 76)
 MinPlayerBtn.TextColor3 = Color3.fromRGB(220, 235, 255)
 MinPlayerBtn.Font = Enum.Font.GothamSemibold
@@ -120,9 +136,19 @@ MinPlayerBtn.MouseButton1Click:Connect(function()
     MinPlayerBtn.Text = string.format("Số người tối thiểu: %d+ (Bấm để đổi 1/3)", Config.MinPlayers)
 end)
 
+local TweenBerryBtn = Instance.new("TextButton", Content)
+TweenBerryBtn.Size = UDim2.new(1, -20, 0, 28)
+TweenBerryBtn.Position = UDim2.new(0, 10, 0, 148)
+TweenBerryBtn.BackgroundColor3 = Config.AutoTweenBerry and Color3.fromRGB(165, 65, 165) or Color3.fromRGB(45, 40, 58)
+TweenBerryBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+TweenBerryBtn.Font = Enum.Font.GothamBold
+TweenBerryBtn.TextSize = 11
+TweenBerryBtn.Text = Config.AutoTweenBerry and "Tween Tới Berry Hiếm: ĐANG BẬT" or "Tween Tới Berry Hiếm (Bấm để đi ngay)"
+Instance.new("UICorner", TweenBerryBtn).CornerRadius = UDim.new(0, 6)
+
 local StatusLabel = Instance.new("TextLabel", Content)
 StatusLabel.Size = UDim2.new(1, -20, 0, 20)
-StatusLabel.Position = UDim2.new(0, 10, 0, 108)
+StatusLabel.Position = UDim2.new(0, 10, 0, 182)
 StatusLabel.BackgroundTransparency = 1
 StatusLabel.Text = "Tick điều kiện muốn săn bên dưới:"
 StatusLabel.TextColor3 = Color3.fromRGB(150, 240, 185)
@@ -143,7 +169,7 @@ local ToggleList = {
 for i, item in ipairs(ToggleList) do
     local btn = Instance.new("TextButton", Content)
     btn.Size = UDim2.new(1, -20, 0, 28)
-    btn.Position = UDim2.new(0, 10, 0, 132 + (i - 1) * 32)
+    btn.Position = UDim2.new(0, 10, 0, 206 + (i - 1) * 32)
     btn.BackgroundColor3 = Config[item.key] and Color3.fromRGB(40, 140, 100) or Color3.fromRGB(30, 35, 45)
     btn.TextColor3 = Config[item.key] and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(185, 190, 200)
     btn.Font = Enum.Font.GothamSemibold
@@ -165,7 +191,89 @@ for i, item in ipairs(ToggleList) do
 end
 
 -- ==========================================
--- 3. BỘ KIỂM TRA 6 ĐIỀU KIỆN SỰ KIỆN (ĐÃ VÁ LỖI)
+-- 3. TWEEN TỚI BERRY HIẾM
+-- ==========================================
+local ActiveTween = nil
+local lastBerryScan = 0
+local cachedBerryMatched = false
+local cachedBerryMsg = ""
+local cachedBerryTarget = nil
+
+local function GetWorldPositionFromObj(obj)
+    if not obj then return nil end
+    if obj:IsA("BasePart") then
+        return obj.Position
+    elseif obj:IsA("Model") then
+        local part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+        return part and part.Position or nil
+    elseif obj:IsA("StringValue") and obj.Parent then
+        return GetWorldPositionFromObj(obj.Parent)
+    end
+    return nil
+end
+
+local function StopBerryTween()
+    if ActiveTween then
+        pcall(function() ActiveTween:Cancel() end)
+        ActiveTween = nil
+    end
+end
+
+local function TweenToPosition(targetPos, speed)
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return false, "Không thấy HumanoidRootPart" end
+
+    StopBerryTween()
+    local dest = targetPos + Vector3.new(0, 4, 0)
+    local dist = (hrp.Position - dest).Magnitude
+    local duration = math.clamp(dist / (speed or 280), 0.3, 120)
+
+    local info = TweenInfo.new(duration, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+    ActiveTween = TweenService:Create(hrp, info, { CFrame = CFrame.new(dest) })
+    ActiveTween:Play()
+    return true, string.format("Đang Tween (%.0fm)...", dist)
+end
+
+local function ScanRareBerry(force)
+    local now = os.clock()
+    if not force and (now - lastBerryScan < 6) then
+        return cachedBerryMatched, cachedBerryMsg, cachedBerryTarget
+    end
+    lastBerryScan = now
+
+    local rareBerries = { "pink pig", "red cherry", "white cloud" }
+    local roots = {
+        workspace:FindFirstChild("Map"),
+        workspace:FindFirstChild("_WorldOrigin")
+    }
+
+    for _, root in ipairs(roots) do
+        if root then
+            for _, obj in ipairs(root:GetDescendants()) do
+                if obj:IsA("StringValue") then
+                    local val = string.lower(obj.Value)
+                    for _, b in ipairs(rareBerries) do
+                        if string.find(val, b) then
+                            cachedBerryMatched = true
+                            cachedBerryMsg = "Có Berry Hiếm: " .. obj.Value
+                            cachedBerryTarget = obj
+                            return true, cachedBerryMsg, cachedBerryTarget
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    cachedBerryMatched = false
+    cachedBerryMsg = ""
+    cachedBerryTarget = nil
+    return false, "", nil
+end
+
+-- ==========================================
+-- 4. BỘ KIỂM TRA 6 ĐIỀU KIỆN SỰ KIỆN
 -- ==========================================
 local function CheckNearFullMoon()
     local clock = Lighting.ClockTime
@@ -230,43 +338,9 @@ local function CheckRareHaki()
     return false
 end
 
-local lastBerryScan = 0
-local cachedBerryMatched = false
-local cachedBerryMsg = ""
-
 local function CheckRareBerry()
-    local now = os.clock()
-    if now - lastBerryScan < 6 then
-        return cachedBerryMatched, cachedBerryMsg
-    end
-    lastBerryScan = now
-
-    local rareBerries = { "pink pig", "red cherry", "white cloud" }
-    local roots = {
-        workspace:FindFirstChild("Map"),
-        workspace:FindFirstChild("_WorldOrigin")
-    }
-
-    for _, root in ipairs(roots) do
-        if root then
-            for _, obj in ipairs(root:GetDescendants()) do
-                if obj:IsA("StringValue") then
-                    local val = string.lower(obj.Value)
-                    for _, b in ipairs(rareBerries) do
-                        if string.find(val, b) then
-                            cachedBerryMatched = true
-                            cachedBerryMsg = "Có Berry Hiếm: " .. obj.Value
-                            return true, cachedBerryMsg
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    cachedBerryMatched = false
-    cachedBerryMsg = ""
-    return false
+    local matched, msg = ScanRareBerry(false)
+    return matched, msg
 end
 
 local function EvaluateServer()
@@ -291,7 +365,7 @@ local function EvaluateServer()
 end
 
 -- ==========================================
--- 4. LOGIC HOP SERVER QUA __ServerBrowser (BACKOFF 429 + LỌC VIP)
+-- 5. LOGIC HOP SERVER QUA __ServerBrowser (BACKOFF 429 + LỌC VIP)
 -- ==========================================
 local HopState = {
     isHopping = false,
@@ -369,7 +443,7 @@ local function FetchPublicServersFromRemote(remotes)
     return false, "fetch_failed"
 end
 
-local function ExecuteServerHop()
+local function ExecuteServerHop(maxPlayersOverride)
     if HopState.isHopping then return end
     local now = os.clock()
     if now < HopState.nextAllowedAt then
@@ -378,6 +452,7 @@ local function ExecuteServerHop()
         return
     end
 
+    StopBerryTween()
     HopState.isHopping = true
     MarkVisited(game.JobId)
 
@@ -410,7 +485,7 @@ local function ExecuteServerHop()
 
     local candidates = {}
     local minPlayers = math.max(1, tonumber(Config.MinPlayers) or 1)
-    local maxAllowed = Config.AutoHop and 10 or 5
+    local maxAllowed = maxPlayersOverride or (Config.ComboLowEvent and 5) or (Config.AutoHop and 10 or 5)
 
     for key, info in pairs(rawListOrErr) do
         if type(info) == "table" and not IsPrivateServerEntry(info) then
@@ -445,7 +520,7 @@ local function ExecuteServerHop()
     if #candidates == 0 then
         table.clear(HopState.visited)
         MarkVisited(game.JobId)
-        StatusLabel.Text = "Hết SV phù hợp, reset cache & chờ 3s..."
+        StatusLabel.Text = string.format("Hết SV <=%d người, reset & chờ 3s...", maxAllowed)
         HopState.nextAllowedAt = os.clock() + 3
         HopState.isHopping = false
         return
@@ -480,23 +555,77 @@ local function ExecuteServerHop()
 end
 
 -- ==========================================
--- 5. SỰ KIỆN NÚT BẤM & VÒNG LẶP SĂN TỰ ĐỘNG
+-- 6. SỰ KIỆN NÚT BẤM & VÒNG LẶP SĂN TỰ ĐỘNG
 -- ==========================================
+local function RefreshModeButtons()
+    ComboHopBtn.BackgroundColor3 = Config.ComboLowEvent and Color3.fromRGB(215, 115, 30) or Color3.fromRGB(68, 56, 78)
+    ComboHopBtn.Text = Config.ComboLowEvent and "SV Ít + Sự Kiện (<=5): ĐANG BẬT" or "SV Ít + Sự Kiện (<=5): ĐANG TẮT"
+
+    AutoHopBtn.BackgroundColor3 = Config.AutoHop and Color3.fromRGB(35, 175, 95) or Color3.fromRGB(60, 66, 78)
+    AutoHopBtn.Text = Config.AutoHop and "Auto Săn Sự Kiện: ĐANG BẬT" or "Auto Săn Sự Kiện: ĐANG TẮT"
+
+    TweenBerryBtn.BackgroundColor3 = Config.AutoTweenBerry and Color3.fromRGB(165, 65, 165) or Color3.fromRGB(45, 40, 58)
+    TweenBerryBtn.Text = Config.AutoTweenBerry and "Tween Tới Berry Hiếm: ĐANG BẬT" or "Tween Tới Berry Hiếm (Bấm để đi ngay)"
+end
+
 NormalHopBtn.MouseButton1Click:Connect(function()
     Config.AutoHop = false
+    Config.ComboLowEvent = false
     SaveConfig()
-    AutoHopBtn.BackgroundColor3 = Color3.fromRGB(60, 66, 78)
-    AutoHopBtn.Text = "Auto Săn Sự Kiện: ĐANG TẮT"
-    ExecuteServerHop()
+    RefreshModeButtons()
+    ExecuteServerHop(5)
+end)
+
+ComboHopBtn.MouseButton1Click:Connect(function()
+    Config.ComboLowEvent = not Config.ComboLowEvent
+    if Config.ComboLowEvent then
+        Config.AutoHop = false
+    end
+    SaveConfig()
+    RefreshModeButtons()
+    if not Config.ComboLowEvent then
+        StatusLabel.Text = "Đã tắt chế độ SV Ít + Sự Kiện."
+        StatusLabel.TextColor3 = Color3.fromRGB(185, 190, 200)
+    end
 end)
 
 AutoHopBtn.MouseButton1Click:Connect(function()
     Config.AutoHop = not Config.AutoHop
+    if Config.AutoHop then
+        Config.ComboLowEvent = false
+    end
     SaveConfig()
-    AutoHopBtn.BackgroundColor3 = Config.AutoHop and Color3.fromRGB(35, 175, 95) or Color3.fromRGB(60, 66, 78)
-    AutoHopBtn.Text = Config.AutoHop and "Auto Săn Sự Kiện: ĐANG BẬT" or "Auto Săn Sự Kiện: ĐANG TẮT"
+    RefreshModeButtons()
     if not Config.AutoHop then
         StatusLabel.Text = "Đã tạm dừng tự động săn."
+        StatusLabel.TextColor3 = Color3.fromRGB(185, 190, 200)
+    end
+end)
+
+TweenBerryBtn.MouseButton1Click:Connect(function()
+    Config.AutoTweenBerry = not Config.AutoTweenBerry
+    SaveConfig()
+    RefreshModeButtons()
+
+    if Config.AutoTweenBerry then
+        local matched, msg, targetObj = ScanRareBerry(true)
+        if matched and targetObj then
+            local pos = GetWorldPositionFromObj(targetObj)
+            if pos then
+                local _, tMsg = TweenToPosition(pos, 280)
+                StatusLabel.Text = msg .. " | " .. tMsg
+                StatusLabel.TextColor3 = Color3.fromRGB(235, 150, 255)
+            else
+                StatusLabel.Text = msg .. " (không lấy được tọa độ)"
+                StatusLabel.TextColor3 = Color3.fromRGB(255, 190, 100)
+            end
+        else
+            StatusLabel.Text = "Chưa thấy Berry hiếm ở SV này."
+            StatusLabel.TextColor3 = Color3.fromRGB(255, 190, 100)
+        end
+    else
+        StopBerryTween()
+        StatusLabel.Text = "Đã dừng Tween tới Berry."
         StatusLabel.TextColor3 = Color3.fromRGB(185, 190, 200)
     end
 end)
@@ -505,22 +634,36 @@ local minimized = false
 MinBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     Content.Visible = not minimized
-    MainFrame.Size = minimized and UDim2.new(0, 280, 0, 34) or UDim2.new(0, 280, 0, 380)
+    MainFrame.Size = minimized and UDim2.new(0, 290, 0, 34) or UDim2.new(0, 290, 0, 456)
     MinBtn.Text = minimized and "+" or "-"
 end)
 
 task.spawn(function()
     task.wait(2.5)
     while ScreenGui and ScreenGui.Parent do
-        if Config.AutoHop then
+        if Config.ComboLowEvent or Config.AutoHop then
+            local isCombo = Config.ComboLowEvent
             local matched, reason = EvaluateServer()
-            if matched then
+            local playerCount = #Players:GetPlayers()
+            local lowEnough = (not isCombo) or (playerCount <= 5)
+
+            if matched and lowEnough then
                 Config.AutoHop = false
+                Config.ComboLowEvent = false
                 SaveConfig()
-                AutoHopBtn.BackgroundColor3 = Color3.fromRGB(60, 66, 78)
-                AutoHopBtn.Text = "Auto Săn Sự Kiện: ĐÃ TÌM THẤY!"
-                StatusLabel.Text = "TRÚNG: " .. reason
+                RefreshModeButtons()
+                AutoHopBtn.Text = "ĐÃ TÌM THẤY MỤC TIÊU!"
+                StatusLabel.Text = string.format("TRÚNG (%d ng): %s", playerCount, reason)
                 StatusLabel.TextColor3 = Color3.fromRGB(100, 255, 140)
+
+                if Config.AutoTweenBerry and string.find(string.lower(reason), "berry") then
+                    local _, _, targetObj = ScanRareBerry(true)
+                    local pos = GetWorldPositionFromObj(targetObj)
+                    if pos then
+                        TweenToPosition(pos, 280)
+                    end
+                end
+
                 pcall(function()
                     local s = Instance.new("Sound", workspace)
                     s.SoundId = "rbxassetid://4590662766"
@@ -529,9 +672,13 @@ task.spawn(function()
                 end)
                 break
             else
-                StatusLabel.Text = reason .. " -> Đang Hop..."
+                if matched and not lowEnough then
+                    StatusLabel.Text = string.format("Có sự kiện nhưng %d ng (>5) -> Hop...", playerCount)
+                else
+                    StatusLabel.Text = reason .. (isCombo and " [SV<=5] -> Hop..." or " -> Đang Hop...")
+                end
                 StatusLabel.TextColor3 = Color3.fromRGB(255, 180, 100)
-                ExecuteServerHop()
+                ExecuteServerHop(isCombo and 5 or 10)
             end
         end
         task.wait(1.5)
