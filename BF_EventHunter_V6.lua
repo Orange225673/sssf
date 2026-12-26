@@ -12,19 +12,27 @@ local VirtualUser = game:GetService("VirtualUser")
 local LocalPlayer = Players.LocalPlayer
 
 -- ==========================================
--- 1. CẤU HÌNH & LƯU TRẠNG THÁI (V5 LITE)
+-- 1. CẤU HÌNH & LƯU TRẠNG THÁI (V6 FULL)
 -- ==========================================
-local ConfigFile = "BF_EventHunter_V5.json"
+local ConfigFile = "BF_EventHunter_V6.json"
 local Config = {
+    -- Hop & Event V6
+    AutoHuntEvent   = false,
+    AllHopMode      = false,
+    HopDelay        = 12,        -- Delay dùng chung cho mọi hop (giây)
     ComboLowEvent   = false,
+    MinPlayers      = 1,
+    RegionFilter    = "ALL",     -- "ALL" | "SG" | "US" (ưu tiên SG/US, không check ping)
+
+    -- Tween & ESP
     AutoTweenBerry  = false,
     AutoTweenFruit  = false,
     TweenSpeed      = 280,
-
     ESPEnabled      = false,
     ESPPlayer       = false,
     ESPIsland       = false,
 
+    -- Combat V6 (ưu tiên sửa sau, giữ cấu trúc sạch & probe/fallback)
     AutoAttack      = false,
     AttackMode      = "Fast",
     AttackSpeed     = 14,
@@ -32,29 +40,18 @@ local Config = {
     GunRange        = 240,
     GunNoCD         = false,
     DragonstormFix  = true,
+    AttackDebugLog  = false,
+
+    -- Haki & Utility
     AutoBuso        = false,
     AutoObservation = false,
     AutoRaceV4      = false,
-    AutoCollectChest= false,
-    AutoStoreFruit  = false,
     AntiAFK         = true,
 
     -- FPS Boost Noel
     RemoveFog       = false,
     RemoveParticles = false,
-    FastTexture     = false,
-
-    FlyBoat         = false,
-    FlyBoatSpeed    = 140,
-
-    NearFullMoon    = false,
-    Server4Hours    = false,
-    BigBosses       = false,
-    MirageIsland    = false,
-    RareHaki        = false,
-    RareBerry       = false,
-    HasFruit        = false,
-    MinPlayers      = 1
+    FastTexture     = false
 }
 
 if isfile and readfile and isfile(ConfigFile) then
@@ -66,11 +63,11 @@ if isfile and readfile and isfile(ConfigFile) then
     end
 end
 
+Config.HopDelay = math.clamp(tonumber(Config.HopDelay) or 12, 3, 180)
 Config.TweenSpeed = math.clamp(tonumber(Config.TweenSpeed) or 280, 50, 1000)
 Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 14, 1, 35)
 Config.MeleeRange = math.clamp(tonumber(Config.MeleeRange) or 95, 30, 180)
 Config.GunRange = math.clamp(tonumber(Config.GunRange) or 240, 60, 450)
-Config.FlyBoatSpeed = math.clamp(tonumber(Config.FlyBoatSpeed) or 140, 20, 500)
 
 local function SaveConfig()
     if writefile then
@@ -85,10 +82,13 @@ local function CopyToClipboard(text)
 end
 
 -- ==========================================
--- 2. GUI V5 GỌN SẠCH (NO STROKE/CORNER, ĐỠ LAG)
+-- 2. GUI V6 GỌN SẠCH + COUNTDOWN MINI GUI
 -- ==========================================
 if CoreGui:FindFirstChild("BFEventHopGUI") then
     CoreGui.BFEventHopGUI:Destroy()
+end
+if CoreGui:FindFirstChild("BFHopCountdownGUI") then
+    CoreGui.BFHopCountdownGUI:Destroy()
 end
 
 local ScreenGui = Instance.new("ScreenGui", CoreGui)
@@ -96,18 +96,18 @@ ScreenGui.Name = "BFEventHopGUI"
 ScreenGui.ResetOnSpawn = false
 
 local MainFrame = Instance.new("Frame", ScreenGui)
-MainFrame.Size = UDim2.new(0, 308, 0, 510)
-MainFrame.Position = UDim2.new(0.5, -154, 0.04, 0)
-MainFrame.BackgroundColor3 = Color3.fromRGB(17, 21, 29)
+MainFrame.Size = UDim2.new(0, 316, 0, 515)
+MainFrame.Position = UDim2.new(0.5, -158, 0.04, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
 MainFrame.Draggable = true
 
 local Title = Instance.new("TextLabel", MainFrame)
-Title.Size = UDim2.new(1, -36, 0, 32)
+Title.Size = UDim2.new(1, -38, 0, 32)
 Title.Position = UDim2.new(0, 10, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "BF Event Hunter V5 [LITE]"
+Title.Text = "BF Event Hunter V6 [FULL]"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 12
@@ -142,8 +142,8 @@ local function MakeTabBtn(text, xScale, xOff)
 end
 
 local TabHopBtn = MakeTabBtn("Hop & Event", 0, 0)
-local TabCombatBtn = MakeTabBtn("Combat V5", 1/3, 2)
-local TabExtraBtn = MakeTabBtn("Hub / FPS", 2/3, 4)
+local TabCombatBtn = MakeTabBtn("Combat V6", 1/3, 2)
+local TabExtraBtn = MakeTabBtn("FPS / ESP", 2/3, 4)
 
 local function MakeScrollPage()
     local sf = Instance.new("ScrollingFrame", MainFrame)
@@ -180,11 +180,54 @@ StatusLabel.Size = UDim2.new(1, -12, 0, 20)
 StatusLabel.Position = UDim2.new(0, 6, 1, -22)
 StatusLabel.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
 StatusLabel.BorderSizePixel = 0
-StatusLabel.Text = "V5 Lite sẵn sàng"
+StatusLabel.Text = "V6 sẵn sàng"
 StatusLabel.TextColor3 = Color3.fromRGB(150, 240, 185)
 StatusLabel.Font = Enum.Font.GothamSemibold
 StatusLabel.TextSize = 11
 StatusLabel.TextTruncate = Enum.TextTruncate.AtEnd
+
+-- GUI nhỏ đếm ngược chuẩn bị Hop
+local CdGui = Instance.new("ScreenGui", CoreGui)
+CdGui.Name = "BFHopCountdownGUI"
+CdGui.ResetOnSpawn = false
+
+local CdFrame = Instance.new("Frame", CdGui)
+CdFrame.Size = UDim2.new(0, 232, 0, 66)
+CdFrame.Position = UDim2.new(0.5, -116, 0.80, 0)
+CdFrame.BackgroundColor3 = Color3.fromRGB(18, 23, 33)
+CdFrame.BorderSizePixel = 0
+CdFrame.Active = true
+CdFrame.Draggable = true
+
+local CdLabel = Instance.new("TextLabel", CdFrame)
+CdLabel.Size = UDim2.new(1, -10, 0, 28)
+CdLabel.Position = UDim2.new(0, 5, 0, 4)
+CdLabel.BackgroundTransparency = 1
+CdLabel.Text = "Hop Timer: Chờ"
+CdLabel.TextColor3 = Color3.fromRGB(170, 235, 255)
+CdLabel.Font = Enum.Font.GothamBold
+CdLabel.TextSize = 11
+CdLabel.TextTruncate = Enum.TextTruncate.AtEnd
+
+local CdPauseBtn = Instance.new("TextButton", CdFrame)
+CdPauseBtn.Size = UDim2.new(0.5, -7, 0, 24)
+CdPauseBtn.Position = UDim2.new(0, 5, 0, 36)
+CdPauseBtn.BackgroundColor3 = Color3.fromRGB(205, 130, 35)
+CdPauseBtn.BorderSizePixel = 0
+CdPauseBtn.Text = "Dừng"
+CdPauseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CdPauseBtn.Font = Enum.Font.GothamBold
+CdPauseBtn.TextSize = 11
+
+local CdCancelBtn = Instance.new("TextButton", CdFrame)
+CdCancelBtn.Size = UDim2.new(0.5, -7, 0, 24)
+CdCancelBtn.Position = UDim2.new(0.5, 2, 0, 36)
+CdCancelBtn.BackgroundColor3 = Color3.fromRGB(185, 55, 65)
+CdCancelBtn.BorderSizePixel = 0
+CdCancelBtn.Text = "Hủy Hop"
+CdCancelBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CdCancelBtn.Font = Enum.Font.GothamBold
+CdCancelBtn.TextSize = 11
 
 local function BuildHelpers(parent)
     local order = 0
@@ -269,13 +312,38 @@ local function BuildHelpers(parent)
 end
 
 -- ==========================================
--- PAGE 1: HOP & EVENT (NÚT BẤM SĂN SỰ KIỆN)
+-- PAGE 1: HOP & EVENT (V6 - ALL HOP, DELAY CHUNG, REGION SG/US)
 -- ==========================================
 local hBtn, hSec, hRow, hInput = BuildHelpers(PageHop)
-local NormalHopBtn = hBtn("Hop SV Ít Người Thường (1 Lần)", Color3.fromRGB(40, 115, 225), 29)
-local HuntNowBtn = hBtn("Săn Sự Kiện Ngay (Bấm 1 Lần)", Color3.fromRGB(35, 175, 95), 31)
-local ComboHopBtn = hBtn(Config.ComboLowEvent and "SV Ít + SK (<=5): ĐANG BẬT" or "SV Ít + SK (<=5): ĐANG TẮT", Config.ComboLowEvent and Color3.fromRGB(215, 115, 30) or Color3.fromRGB(68, 56, 78), 27)
-local MinPlayerBtn = hBtn(string.format("Số người tối thiểu: %d+ (Đổi 1/3)", Config.MinPlayers), Color3.fromRGB(50, 58, 76), 25)
+
+local AutoHuntToggleBtn = hBtn("", Color3.fromRGB(42, 54, 72), 30)
+local HuntNowBtn = hBtn("Săn Sự Kiện Ngay (Bấm 1 Lần)", Color3.fromRGB(35, 175, 95), 30)
+local AllHopToggleBtn = hBtn("", Color3.fromRGB(52, 46, 72), 29)
+local NormalHopBtn = hBtn("Hop SV Ít Người (Dùng Delay Chung)", Color3.fromRGB(40, 115, 225), 28)
+
+local HopDelayBox = hInput("Delay Hop chung (3-180s):", Config.HopDelay, 3, 180, function(v)
+    Config.HopDelay = v
+    SaveConfig()
+end)
+
+local regRow = hRow(26)
+local function mkReg(txt, xs, xo)
+    local b = Instance.new("TextButton", regRow)
+    b.Size = UDim2.new(1/3, -2, 1, 0)
+    b.Position = UDim2.new(xs, xo, 0, 0)
+    b.BorderSizePixel = 0
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 10
+    b.TextColor3 = Color3.fromRGB(255, 255, 255)
+    b.Text = txt
+    return b
+end
+local RegAllBtn = mkReg("Region: ALL", 0, 0)
+local RegSgBtn  = mkReg("Ưu tiên SG", 1/3, 2)
+local RegUsBtn  = mkReg("Ưu tiên US", 2/3, 3)
+
+local ComboHopBtn = hBtn("", Color3.fromRGB(68, 56, 78), 26)
+local MinPlayerBtn = hBtn("", Color3.fromRGB(50, 58, 76), 25)
 local CopyLowJobBtn = hBtn("Copy JobId SV Ít Người Nhất", Color3.fromRGB(70, 95, 165), 25)
 
 hInput("Tốc độ Tween (stud/s):", Config.TweenSpeed, 50, 1000, function(v) Config.TweenSpeed = v; SaveConfig() end)
@@ -288,45 +356,23 @@ local TweenFruitBtn = Instance.new("TextButton", tRow)
 TweenFruitBtn.Size = UDim2.new(0.5, -2, 1, 0); TweenFruitBtn.Position = UDim2.new(0.5, 2, 0, 0); TweenFruitBtn.BorderSizePixel = 0
 TweenFruitBtn.TextColor3 = Color3.fromRGB(255, 255, 255); TweenFruitBtn.Font = Enum.Font.GothamBold; TweenFruitBtn.TextSize = 11
 
-hSec("--- ĐIỀU KIỆN SỰ KIỆN ---", Color3.fromRGB(150, 240, 185))
-local ToggleList = {
-    {label = "Chuẩn bị Full Moon (Đang sáng)",      key = "NearFullMoon"},
-    {label = "Server hơn 4 tiếng (>4h)",            key = "Server4Hours"},
-    {label = "Boss Lớn (Indra/Kata/Dough/Tyrant)",  key = "BigBosses"},
-    {label = "Đảo Bí Ẩn (Mirage Island)",           key = "MirageIsland"},
-    {label = "Haki Hiếm (Trắng / Hồng / Đỏ)",       key = "RareHaki"},
-    {label = "Berry Hiếm (Hồng / Đỏ / Trắng)",      key = "RareBerry"},
-    {label = "Server có Trái Ác Quỷ (Fruit)",       key = "HasFruit"}
-}
-for _, item in ipairs(ToggleList) do
-    local b = hBtn((Config[item.key] and "[✓] " or "[  ] ") .. item.label, Config[item.key] and Color3.fromRGB(40, 140, 100) or Color3.fromRGB(30, 35, 45), 26)
-    b.TextColor3 = Config[item.key] and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(185, 190, 200)
-    b.Font = Enum.Font.GothamSemibold; b.TextXAlignment = Enum.TextXAlignment.Left
-    b.MouseButton1Click:Connect(function()
-        Config[item.key] = not Config[item.key]; SaveConfig()
-        b.BackgroundColor3 = Config[item.key] and Color3.fromRGB(40, 140, 100) or Color3.fromRGB(30, 35, 45)
-        b.TextColor3 = Config[item.key] and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(185, 190, 200)
-        b.Text = (Config[item.key] and "[✓] " or "[  ] ") .. item.label
-    end)
-end
-
 -- ==========================================
--- PAGE 2: COMBAT V5 (NO AIM, FAST ATTACK STYLE)
+-- PAGE 2: COMBAT V6 (ƯU TIÊN SỬA SAU)
 -- ==========================================
 local cBtn, cSec, cRow, cInput = BuildHelpers(PageCombat)
-cSec("--- AUTO ATTACK V5 (NO AIM / MULTI HIT) ---", Color3.fromRGB(255, 195, 120))
+cSec("--- AUTO ATTACK V6 (CƠ CHẾ CỘNG ĐỒNG / FALLBACK) ---", Color3.fromRGB(255, 195, 120))
 local AutoAttackBtn = cBtn("", Color3.fromRGB(55, 42, 46), 29)
 
 local mRow = cRow(26)
-local function mkMode(txt, xs, xo, mode)
+local function mkMode(txt, xs, xo)
     local b = Instance.new("TextButton", mRow)
     b.Size = UDim2.new(1/3, -2, 1, 0); b.Position = UDim2.new(xs, xo, 0, 0); b.BorderSizePixel = 0
     b.Font = Enum.Font.GothamBold; b.TextSize = 10; b.Text = txt; b.TextColor3 = Color3.fromRGB(255, 255, 255)
     return b
 end
-local ModeNormalBtn = mkMode("Normal", 0, 0, "Normal")
-local ModeFastBtn = mkMode("Fast", 1/3, 2, "Fast")
-local ModeSuperBtn = mkMode("Super Fast", 2/3, 3, "SuperFast")
+local ModeNormalBtn = mkMode("Normal", 0, 0)
+local ModeFastBtn = mkMode("Fast", 1/3, 2)
+local ModeSuperBtn = mkMode("Super Fast", 2/3, 3)
 
 local AttackSpeedBox = cInput("Tốc độ đánh (1-35 hits/s):", Config.AttackSpeed, 1, 35, function(v) Config.AttackSpeed = v; SaveConfig() end)
 local MeleeRangeBox = cInput("Tầm Melee (30-180 stud):", Config.MeleeRange, 30, 180, function(v) Config.MeleeRange = v; SaveConfig() end)
@@ -334,6 +380,7 @@ local GunRangeBox = cInput("Tầm Súng (60-450 stud):", Config.GunRange, 60, 45
 
 local GunNoCDBtn = cBtn("", Color3.fromRGB(48, 38, 62), 27)
 local DragonFixBtn = cBtn("", Color3.fromRGB(56, 46, 36), 27)
+local AttackDebugBtn = cBtn("", Color3.fromRGB(42, 48, 64), 26)
 
 cSec("--- HAKI / RACE V4 ---", Color3.fromRGB(160, 225, 255))
 local BusoBtn = cBtn("", Color3.fromRGB(36, 44, 58), 26)
@@ -341,26 +388,20 @@ local KenBtn = cBtn("", Color3.fromRGB(36, 44, 58), 26)
 local RaceV4Btn = cBtn("", Color3.fromRGB(44, 38, 60), 26)
 
 -- ==========================================
--- PAGE 3: HUB / FPS BOOST NOEL
+-- PAGE 3: FPS BOOST NOEL & ESP
 -- ==========================================
-local eBtn, eSec, eRow, eInput = BuildHelpers(PageExtra)
+local eBtn, eSec = BuildHelpers(PageExtra)
 eSec("--- GIẢM LAG NOEL (MẠNH) ---", Color3.fromRGB(140, 255, 190))
 local RemoveFogBtn = eBtn("", Color3.fromRGB(36, 50, 48), 26)
 local RemoveParticlesBtn = eBtn("", Color3.fromRGB(36, 50, 48), 26)
 local FastTextureBtn = eBtn("", Color3.fromRGB(36, 50, 48), 26)
-
-eSec("--- THUYỀN BAY ---", Color3.fromRGB(130, 210, 255))
-local FlyBoatBtn = eBtn("", Color3.fromRGB(38, 48, 64), 27)
-eInput("Tốc độ thuyền bay (20-500):", Config.FlyBoatSpeed, 20, 500, function(v) Config.FlyBoatSpeed = v; SaveConfig() end)
 
 eSec("--- ESP (CACHE LITE) ---", Color3.fromRGB(120, 235, 245))
 local ESPBtn = eBtn("", Color3.fromRGB(40, 48, 62), 26)
 local ESPPlayerBtn = eBtn("", Color3.fromRGB(36, 46, 54), 26)
 local ESPIslandBtn = eBtn("", Color3.fromRGB(38, 42, 60), 26)
 
-eSec("--- TIỆN ÍCH ---", Color3.fromRGB(240, 210, 130))
-local ChestBtn = eBtn("", Color3.fromRGB(52, 48, 34), 26)
-local StoreFruitBtn = eBtn("", Color3.fromRGB(36, 52, 44), 26)
+eSec("--- HỆ THỐNG ---", Color3.fromRGB(240, 210, 130))
 local AntiAFKBtn = eBtn("", Color3.fromRGB(38, 46, 58), 26)
 
 -- ==========================================
@@ -573,7 +614,7 @@ local function RefreshESP()
 end
 
 -- ==========================================
--- 5. COMBAT V5 (KIỂU HUB BF: NO AIM, NO ROTATE)
+-- 5. COMBAT V6 (CƠ CHẾ CỘNG ĐỒNG / FALLBACK - ƯU TIÊN SỬA SAU)
 -- ==========================================
 local function DetectToolKind(tool)
     if not tool then return "none" end
@@ -613,7 +654,8 @@ local function GetNetRemotes()
 end
 
 local lastDragonPulse = 0
-local function PerformAttackV5()
+local hitFormatIdx = 1
+local function PerformAttackV6()
     local char = LocalPlayer.Character
     local tool = char and char:FindFirstChildOfClass("Tool")
     if not tool then return end
@@ -624,8 +666,25 @@ local function PerformAttackV5()
     if #targets == 0 then return end
 
     local regAttack, regHit = GetNetRemotes()
+    if Config.AttackDebugLog then
+        print(string.format("[V6 Attack] tool=%s kind=%s targets=%d regAtk=%s regHit=%s", tool.Name, kind, #targets, tostring(regAttack ~= nil), tostring(regHit ~= nil)))
+    end
+
     if regAttack then pcall(function() regAttack:FireServer(0) end) end
-    if regHit then pcall(function() regHit:FireServer(targets[1][2], targets) end) end
+    if regHit then
+        local primaryHead = targets[1][2]
+        local parts = {}
+        for i = 1, #targets do table.insert(parts, targets[i][2]) end
+        local ok
+        if hitFormatIdx == 1 then
+            ok = pcall(function() regHit:FireServer(primaryHead, parts) end)
+        elseif hitFormatIdx == 2 then
+            ok = pcall(function() regHit:FireServer(primaryHead, targets) end)
+        else
+            ok = pcall(function() regHit:FireServer(parts, {}) end)
+        end
+        if not ok then hitFormatIdx = (hitFormatIdx % 3) + 1 end
+    end
 
     if kind == "melee" then
         pcall(function() tool:Activate() end)
@@ -646,62 +705,65 @@ local function PerformAttackV5()
 end
 
 -- ==========================================
--- 6. CHECK 7 SỰ KIỆN & HOP __ServerBrowser
+-- 6. ALL HOP & HOP TIMER (DELAY CHUNG, REGION SG/US)
 -- ==========================================
-local function CheckNearFullMoon()
+local function CheckAnyEvent()
     local c = Lighting.ClockTime
-    if c < 6 or c >= 17.8 then return false end
-    local sky = Lighting:FindFirstChildOfClass("Sky")
-    local tex = sky and tostring(sky.MoonTextureId or "") or ""
-    return (string.find(tex, "9709149680") or string.find(tex, "9709149431")), string.format("Full Moon %.1fh", c)
-end
-local function CheckServer4Hours() local u = workspace.DistributedGameTime; return (type(u) == "number" and u >= 14400), string.format("SV %.1fh", (u or 0)/3600) end
-local function CheckBigBosses()
-    local enemies = workspace:FindFirstChild("Enemies"); if not enemies then return false end
-    local bosses = { "rip_indra", "cake prince", "dough king", "tyrant of the skies" }
-    for _, obj in ipairs(enemies:GetChildren()) do
-        local nl = string.lower(obj.Name)
-        for _, kw in ipairs(bosses) do
-            if string.find(nl, kw) then
-                local hum = obj:FindFirstChildOfClass("Humanoid")
-                if hum and hum.Health > 0 then return true, "Boss: " .. obj.Name end
+    if c >= 6 and c < 17.8 then
+        local sky = Lighting:FindFirstChildOfClass("Sky")
+        local tex = sky and tostring(sky.MoonTextureId or "") or ""
+        if string.find(tex, "9709149680") or string.find(tex, "9709149431") then
+            return true, string.format("Full Moon %.1fh", c)
+        end
+    end
+    if (workspace.DistributedGameTime or 0) >= 14400 then
+        return true, string.format("SV %.1fh", workspace.DistributedGameTime / 3600)
+    end
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        local bosses = { "rip_indra", "cake prince", "dough king", "tyrant of the skies" }
+        for _, obj in ipairs(enemies:GetChildren()) do
+            local nl = string.lower(obj.Name)
+            for _, kw in ipairs(bosses) do
+                if string.find(nl, kw) then
+                    local hum = obj:FindFirstChildOfClass("Humanoid")
+                    if hum and hum.Health > 0 then return true, "Boss: " .. obj.Name end
+                end
             end
         end
     end
-    return false
-end
-local function CheckMirageIsland()
     local locs = workspace:FindFirstChild("_WorldOrigin") and workspace._WorldOrigin:FindFirstChild("Locations")
-    return ((locs and locs:FindFirstChild("Mirage Island")) or workspace:FindFirstChild("Mirage Island")) ~= nil, "Mirage Island"
-end
-local function CheckRareHaki()
-    local npc = workspace:FindFirstChild("Master of Auras", true) or ReplicatedStorage:FindFirstChild("Master of Auras", true)
-    if not npc then return false end
-    for _, d in ipairs(npc:GetDescendants()) do
-        local n = string.lower(d.Name)
-        if string.find(n, "snow white") or string.find(n, "winter sky") or string.find(n, "pure red") then return true, "Haki: " .. d.Name end
+    if (locs and locs:FindFirstChild("Mirage Island")) or workspace:FindFirstChild("Mirage Island") then
+        return true, "Mirage Island"
     end
-    return false
-end
-local function CheckRareBerry() return ScanRareBerry(false) end
-local function CheckHasFruit() local f = ScanSpawnedFruits(); return #f > 0, #f > 0 and ("Trái: " .. f[1].name) or "" end
-
-local function EvaluateServer()
-    local checks = {
-        {Config.NearFullMoon, CheckNearFullMoon}, {Config.Server4Hours, CheckServer4Hours},
-        {Config.BigBosses, CheckBigBosses}, {Config.MirageIsland, CheckMirageIsland},
-        {Config.RareHaki, CheckRareHaki}, {Config.RareBerry, CheckRareBerry}, {Config.HasFruit, CheckHasFruit}
-    }
-    local any = false
-    for _, c in ipairs(checks) do
-        if c[1] then any = true; local ok, msg = c[2](); if ok then return true, msg end end
-    end
-    return false, any and "Không có SK" or "Chưa tick SK!"
+    local berryOk, berryMsg = ScanRareBerry(false)
+    if berryOk then return true, berryMsg end
+    local fruits = ScanSpawnedFruits()
+    if #fruits > 0 then return true, "Trái: " .. fruits[1].name end
+    return false, "Chưa thấy SK"
 end
 
-local HopState = { isHopping = false, backoff = 2, maxBackoff = 30, nextAllowedAt = 0, visited = {} }
+local HopState = {
+    isHopping = false,
+    backoff = 2,
+    maxBackoff = 30,
+    visited = {},
+
+    -- Countdown controller (dùng chung cho mọi hop)
+    timerActive = false,
+    timerPaused = false,
+    remaining = 0,
+    pendingMaxPlayers = 10,
+    pendingMode = "normal" -- "normal" | "hunt" | "allhop"
+}
+
 local function MarkVisited(id) if type(id) == "string" and id ~= "" then HopState.visited[id] = os.clock() end end
-local function IsVisited(id) local t = HopState.visited[id]; if not t then return false end; if os.clock() - t > 300 then HopState.visited[id] = nil; return false end; return true end
+local function IsVisited(id)
+    local t = HopState.visited[id]
+    if not t then return false end
+    if os.clock() - t > 300 then HopState.visited[id] = nil; return false end
+    return true
+end
 local function IsValidPublicJobId(id)
     if type(id) ~= "string" or id == "" or id == game.JobId or #id < 16 then return false end
     local l = string.lower(id)
@@ -716,6 +778,15 @@ local function IsPrivateServerEntry(info)
     if info.VipServerId or info.vipServerId or info.PrivateServerId or info.privateServerId or info.IsVip == true or info.isVip == true or info.Private == true or info.private == true then return true end
     local acc = tostring(info.Access or info.access or info.Type or info.type or ""):lower()
     return string.find(acc, "vip") or string.find(acc, "private")
+end
+local function MatchesRegionPreference(region)
+    local r = string.lower(tostring(region or ""))
+    if Config.RegionFilter == "SG" then
+        return string.find(r, "singapore") ~= nil
+    elseif Config.RegionFilter == "US" then
+        return (string.find(r, "us") ~= nil or string.find(r, "united states") ~= nil or string.find(r, "miami") ~= nil or string.find(r, "dallas") ~= nil or string.find(r, "los angeles") ~= nil or string.find(r, "virginia") ~= nil)
+    end
+    return true
 end
 local function FetchPublicServersFromRemote(remotes)
     for _, fn in ipairs({ function() return remotes:InvokeServer("list", 1) end, function() return remotes:InvokeServer("list") end }) do
@@ -736,32 +807,74 @@ local function GetSortedPublicCandidates(remotes, maxAllowed)
             local maxPlayers = tonumber(info.MaxPlayers or info.maxPlayers) or 12
             local region = tostring(info.Region or info.region or info.Location or info.Name or "Unknown")
             if IsValidPublicJobId(jobId) and not IsVisited(jobId) and count and count >= minP and count < maxPlayers and count <= maxAllowed then
-                table.insert(list, { jobId = jobId, count = count, region = region, isNear = (string.find(region, "Singapore") or string.find(region, "Hong Kong") or string.find(region, "Tokyo")) ~= nil })
+                local matchedReg = MatchesRegionPreference(region)
+                if Config.RegionFilter == "ALL" or matchedReg then
+                    table.insert(list, { jobId = jobId, count = count, region = region, priority = matchedReg and 1 or 2 })
+                end
             end
         end
     end
-    table.sort(list, function(a, b) if a.count ~= b.count then return a.count < b.count end; return a.isNear and not b.isNear end)
+    table.sort(list, function(a, b)
+        if a.priority ~= b.priority then return a.priority < b.priority end
+        return a.count < b.count
+    end)
     return true, list
 end
 
-local function ExecuteServerHop(maxPlayersOverride)
-    if HopState.isHopping then return end
-    if os.clock() < HopState.nextAllowedAt then
-        StatusLabel.Text = string.format("Cooldown %ds...", math.ceil(HopState.nextAllowedAt - os.clock())); return
+local function UpdateCountdownGUI()
+    if not HopState.timerActive then
+        CdLabel.Text = "Hop Timer: Đã hủy / Chờ"
+        CdPauseBtn.Text = "Dừng"
+        return
     end
-    StopActiveTween(); HopState.isHopping = true; MarkVisited(game.JobId)
+    if HopState.timerPaused then
+        CdLabel.Text = string.format("TẠM DỪNG (%ds)", math.max(0, math.ceil(HopState.remaining)))
+        CdPauseBtn.Text = "Tiếp tục"
+    else
+        CdLabel.Text = string.format("Hop sau: %ds [%s]", math.max(0, math.ceil(HopState.remaining)), Config.RegionFilter)
+        CdPauseBtn.Text = "Dừng"
+    end
+end
+
+local function CancelHopCountdown(msg)
+    HopState.timerActive = false
+    HopState.timerPaused = false
+    HopState.remaining = 0
+    UpdateCountdownGUI()
+    if msg then StatusLabel.Text = msg end
+end
+
+local function ExecuteServerHopNow(maxPlayersOverride)
+    if HopState.isHopping then return end
+    StopActiveTween()
+    HopState.isHopping = true
+    MarkVisited(game.JobId)
+
     local remotes = ReplicatedStorage:FindFirstChild("__ServerBrowser")
-    if not remotes then StatusLabel.Text = "Thiếu __ServerBrowser"; HopState.nextAllowedAt = os.clock() + 5; HopState.isHopping = false; return end
+    if not remotes then
+        StatusLabel.Text = "Thiếu __ServerBrowser"
+        HopState.isHopping = false
+        return
+    end
+
     local maxAllowed = maxPlayersOverride or (Config.ComboLowEvent and 5) or 10
     local ok, res = GetSortedPublicCandidates(remotes, maxAllowed)
     if not ok then
-        StatusLabel.Text = (res == "429") and ("429 -> " .. HopState.backoff .. "s") or "Lỗi lấy SV"
-        HopState.nextAllowedAt = os.clock() + (res == "429" and HopState.backoff or 3)
+        StatusLabel.Text = (res == "429") and ("429 -> backoff " .. HopState.backoff .. "s") or "Lỗi lấy SV"
         if res == "429" then HopState.backoff = math.min(HopState.maxBackoff, HopState.backoff * 2) end
-        HopState.isHopping = false; return
+        HopState.isHopping = false
+        return
     end
     HopState.backoff = 2
-    if #res == 0 then table.clear(HopState.visited); MarkVisited(game.JobId); StatusLabel.Text = "Hết SV, reset..."; HopState.nextAllowedAt = os.clock() + 3; HopState.isHopping = false; return end
+
+    if #res == 0 then
+        table.clear(HopState.visited)
+        MarkVisited(game.JobId)
+        StatusLabel.Text = "Hết SV hợp lệ, reset cache"
+        HopState.isHopping = false
+        return
+    end
+
     for _ = 1, math.min(3, #res) do
         local chosen = res[math.random(1, math.min(4, #res))]
         MarkVisited(chosen.jobId)
@@ -770,19 +883,34 @@ local function ExecuteServerHop(maxPlayersOverride)
         if not teleOk then pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, chosen.jobId) end) end
         task.wait(2.2)
     end
-    HopState.nextAllowedAt = os.clock() + 2; HopState.isHopping = false
+    HopState.isHopping = false
+end
+
+local function ScheduleHopCountdown(mode, maxPlayersOverride)
+    HopState.pendingMode = mode or "normal"
+    HopState.pendingMaxPlayers = maxPlayersOverride or (Config.ComboLowEvent and 5 or 10)
+    HopState.remaining = math.clamp(tonumber(Config.HopDelay) or 12, 3, 180)
+    HopState.timerActive = true
+    HopState.timerPaused = false
+    UpdateCountdownGUI()
+    StatusLabel.Text = string.format("Đếm ngược %ds để Hop...", HopState.remaining)
 end
 
 local function HuntEventOnce()
-    local matched, reason = EvaluateServer()
+    if Config.AllHopMode then
+        ScheduleHopCountdown("allhop", Config.ComboLowEvent and 5 or 10)
+        return
+    end
+    local matched, reason = CheckAnyEvent()
     local count = #Players:GetPlayers()
     local lowEnough = (not Config.ComboLowEvent) or (count <= 5)
     if matched and lowEnough then
+        CancelHopCountdown()
         StatusLabel.Text = string.format("TRÚNG (%d ng): %s", count, reason)
         pcall(function() local s = Instance.new("Sound", workspace); s.SoundId = "rbxassetid://4590662766"; s.Volume = 2; s:Play() end)
     else
         StatusLabel.Text = (matched and not lowEnough) and string.format("Có SK (%d ng>5) -> Hop", count) or (reason .. " -> Hop")
-        ExecuteServerHop(Config.ComboLowEvent and 5 or 10)
+        ScheduleHopCountdown("hunt", Config.ComboLowEvent and 5 or 10)
     end
 end
 
@@ -803,15 +931,27 @@ TabExtraBtn.MouseButton1Click:Connect(function() SetTab(3) end)
 SetTab(1)
 
 local function RefreshUI()
+    AutoHuntToggleBtn.BackgroundColor3 = Config.AutoHuntEvent and Color3.fromRGB(35, 175, 110) or Color3.fromRGB(42, 54, 72)
+    AutoHuntToggleBtn.Text = Config.AutoHuntEvent and "Săn SK Tự Động: ĐANG BẬT" or "Săn SK Tự Động: ĐANG TẮT"
+
+    AllHopToggleBtn.BackgroundColor3 = Config.AllHopMode and Color3.fromRGB(175, 75, 205) or Color3.fromRGB(52, 46, 72)
+    AllHopToggleBtn.Text = Config.AllHopMode and "All Hop (Bỏ điều kiện SK): ĐANG BẬT" or "All Hop (Bỏ điều kiện SK): ĐANG TẮT"
+
+    RegAllBtn.BackgroundColor3 = (Config.RegionFilter == "ALL") and Color3.fromRGB(55, 115, 225) or Color3.fromRGB(36, 44, 58)
+    RegSgBtn.BackgroundColor3  = (Config.RegionFilter == "SG")  and Color3.fromRGB(35, 165, 120) or Color3.fromRGB(36, 44, 58)
+    RegUsBtn.BackgroundColor3  = (Config.RegionFilter == "US")  and Color3.fromRGB(215, 125, 45) or Color3.fromRGB(36, 44, 58)
+
     ComboHopBtn.BackgroundColor3 = Config.ComboLowEvent and Color3.fromRGB(215, 115, 30) or Color3.fromRGB(68, 56, 78)
     ComboHopBtn.Text = Config.ComboLowEvent and "SV Ít + SK (<=5): ĐANG BẬT" or "SV Ít + SK (<=5): ĐANG TẮT"
+    MinPlayerBtn.Text = string.format("Số người tối thiểu: %d+ (Đổi 1/3)", Config.MinPlayers)
+
     TweenBerryBtn.BackgroundColor3 = Config.AutoTweenBerry and Color3.fromRGB(165, 65, 165) or Color3.fromRGB(45, 40, 58)
     TweenBerryBtn.Text = Config.AutoTweenBerry and "Tween Berry: BẬT" or "Tween Berry: TẮT"
     TweenFruitBtn.BackgroundColor3 = Config.AutoTweenFruit and Color3.fromRGB(220, 130, 30) or Color3.fromRGB(58, 46, 36)
     TweenFruitBtn.Text = Config.AutoTweenFruit and "Tween Trái: BẬT" or "Tween Trái: TẮT"
 
     AutoAttackBtn.BackgroundColor3 = Config.AutoAttack and Color3.fromRGB(205, 70, 70) or Color3.fromRGB(55, 42, 46)
-    AutoAttackBtn.Text = Config.AutoAttack and "Auto Attack (No Aim): ĐANG BẬT" or "Auto Attack (No Aim): ĐANG TẮT"
+    AutoAttackBtn.Text = Config.AutoAttack and "Auto Attack V6: ĐANG BẬT" or "Auto Attack V6: ĐANG TẮT"
     ModeNormalBtn.BackgroundColor3 = (Config.AttackMode == "Normal") and Color3.fromRGB(220, 95, 45) or Color3.fromRGB(38, 44, 58)
     ModeFastBtn.BackgroundColor3 = (Config.AttackMode == "Fast") and Color3.fromRGB(220, 95, 45) or Color3.fromRGB(38, 44, 58)
     ModeSuperBtn.BackgroundColor3 = (Config.AttackMode == "SuperFast") and Color3.fromRGB(220, 95, 45) or Color3.fromRGB(38, 44, 58)
@@ -819,6 +959,8 @@ local function RefreshUI()
     GunNoCDBtn.Text = Config.GunNoCD and "Gun No-CD: ĐANG BẬT" or "Gun No-CD: ĐANG TẮT"
     DragonFixBtn.BackgroundColor3 = Config.DragonstormFix and Color3.fromRGB(230, 130, 35) or Color3.fromRGB(56, 46, 36)
     DragonFixBtn.Text = Config.DragonstormFix and "Dragonstorm Fix: ĐANG BẬT" or "Dragonstorm Fix: ĐANG TẮT"
+    AttackDebugBtn.BackgroundColor3 = Config.AttackDebugLog and Color3.fromRGB(60, 130, 210) or Color3.fromRGB(42, 48, 64)
+    AttackDebugBtn.Text = Config.AttackDebugLog and "Attack Debug Log: BẬT" or "Attack Debug Log: TẮT"
 
     BusoBtn.BackgroundColor3 = Config.AutoBuso and Color3.fromRGB(40, 140, 190) or Color3.fromRGB(36, 44, 58)
     BusoBtn.Text = Config.AutoBuso and "Auto Buso: BẬT" or "Auto Buso: TẮT"
@@ -834,32 +976,68 @@ local function RefreshUI()
     FastTextureBtn.BackgroundColor3 = Config.FastTexture and Color3.fromRGB(45, 175, 125) or Color3.fromRGB(36, 50, 48)
     FastTextureBtn.Text = Config.FastTexture and "Fast Texture (Smooth): BẬT" or "Fast Texture (Smooth): TẮT"
 
-    FlyBoatBtn.BackgroundColor3 = Config.FlyBoat and Color3.fromRGB(40, 155, 220) or Color3.fromRGB(38, 48, 64)
-    FlyBoatBtn.Text = Config.FlyBoat and "Thuyền Bay: BẬT" or "Thuyền Bay: TẮT"
     ESPBtn.BackgroundColor3 = Config.ESPEnabled and Color3.fromRGB(30, 160, 180) or Color3.fromRGB(40, 48, 62)
     ESPBtn.Text = Config.ESPEnabled and "ESP SK/Boss: BẬT" or "ESP SK/Boss: TẮT"
     ESPPlayerBtn.BackgroundColor3 = Config.ESPPlayer and Color3.fromRGB(45, 165, 120) or Color3.fromRGB(36, 46, 54)
     ESPPlayerBtn.Text = Config.ESPPlayer and "ESP Player: BẬT" or "ESP Player: TẮT"
     ESPIslandBtn.BackgroundColor3 = Config.ESPIsland and Color3.fromRGB(95, 125, 225) or Color3.fromRGB(38, 42, 60)
     ESPIslandBtn.Text = Config.ESPIsland and "ESP Đảo: BẬT" or "ESP Đảo: TẮT"
-    ChestBtn.BackgroundColor3 = Config.AutoCollectChest and Color3.fromRGB(205, 165, 35) or Color3.fromRGB(52, 48, 34)
-    ChestBtn.Text = Config.AutoCollectChest and "Auto Chest: BẬT" or "Auto Chest: TẮT"
-    StoreFruitBtn.BackgroundColor3 = Config.AutoStoreFruit and Color3.fromRGB(65, 175, 110) or Color3.fromRGB(36, 52, 44)
-    StoreFruitBtn.Text = Config.AutoStoreFruit and "Auto Store Fruit: BẬT" or "Auto Store Fruit: TẮT"
     AntiAFKBtn.BackgroundColor3 = Config.AntiAFK and Color3.fromRGB(50, 125, 195) or Color3.fromRGB(38, 46, 58)
     AntiAFKBtn.Text = Config.AntiAFK and "Anti-AFK: BẬT" or "Anti-AFK: TẮT"
 end
 RefreshUI()
+UpdateCountdownGUI()
 
-NormalHopBtn.MouseButton1Click:Connect(function() ExecuteServerHop(5) end)
+-- Events Hop & Countdown
+AutoHuntToggleBtn.MouseButton1Click:Connect(function()
+    Config.AutoHuntEvent = not Config.AutoHuntEvent
+    SaveConfig()
+    RefreshUI()
+    if Config.AutoHuntEvent then
+        ScheduleHopCountdown("hunt", Config.ComboLowEvent and 5 or 10)
+    else
+        CancelHopCountdown("Đã tắt Săn SK Tự Động")
+    end
+end)
+
+AllHopToggleBtn.MouseButton1Click:Connect(function()
+    Config.AllHopMode = not Config.AllHopMode
+    SaveConfig()
+    RefreshUI()
+    if Config.AllHopMode then
+        ScheduleHopCountdown("allhop", Config.ComboLowEvent and 5 or 10)
+    else
+        CancelHopCountdown("Đã tắt All Hop")
+    end
+end)
+
 HuntNowBtn.MouseButton1Click:Connect(function() task.spawn(HuntEventOnce) end)
+NormalHopBtn.MouseButton1Click:Connect(function() ScheduleHopCountdown("normal", 5) end)
+
+RegAllBtn.MouseButton1Click:Connect(function() Config.RegionFilter = "ALL"; SaveConfig(); RefreshUI(); UpdateCountdownGUI() end)
+RegSgBtn.MouseButton1Click:Connect(function()  Config.RegionFilter = "SG";  SaveConfig(); RefreshUI(); UpdateCountdownGUI() end)
+RegUsBtn.MouseButton1Click:Connect(function()  Config.RegionFilter = "US";  SaveConfig(); RefreshUI(); UpdateCountdownGUI() end)
+
 ComboHopBtn.MouseButton1Click:Connect(function() Config.ComboLowEvent = not Config.ComboLowEvent; SaveConfig(); RefreshUI() end)
-MinPlayerBtn.MouseButton1Click:Connect(function() Config.MinPlayers = (Config.MinPlayers == 1) and 3 or 1; SaveConfig(); MinPlayerBtn.Text = string.format("Số người tối thiểu: %d+ (Đổi 1/3)", Config.MinPlayers) end)
+MinPlayerBtn.MouseButton1Click:Connect(function() Config.MinPlayers = (Config.MinPlayers == 1) and 3 or 1; SaveConfig(); RefreshUI() end)
 CopyLowJobBtn.MouseButton1Click:Connect(function()
     local rem = ReplicatedStorage:FindFirstChild("__ServerBrowser")
     if not rem then StatusLabel.Text = "Thiếu __ServerBrowser"; return end
     local ok, c = GetSortedPublicCandidates(rem, 5)
-    if ok and #c > 0 then CopyToClipboard(c[1].jobId); StatusLabel.Text = string.format("Copy %d ng", c[1].count) else StatusLabel.Text = "Không có SV" end
+    if ok and #c > 0 then CopyToClipboard(c[1].jobId); StatusLabel.Text = string.format("Copy %d ng (%s)", c[1].count, c[1].region) else StatusLabel.Text = "Không có SV" end
+end)
+
+CdPauseBtn.MouseButton1Click:Connect(function()
+    if not HopState.timerActive then
+        ScheduleHopCountdown(Config.AllHopMode and "allhop" or "normal", Config.ComboLowEvent and 5 or 10)
+        return
+    end
+    HopState.timerPaused = not HopState.timerPaused
+    UpdateCountdownGUI()
+end)
+
+CdCancelBtn.MouseButton1Click:Connect(function()
+    CancelHopCountdown("Đã hủy Hop")
 end)
 
 TweenBerryBtn.MouseButton1Click:Connect(function()
@@ -883,6 +1061,7 @@ ModeFastBtn.MouseButton1Click:Connect(function() Config.AttackMode = "Fast"; Con
 ModeSuperBtn.MouseButton1Click:Connect(function() Config.AttackMode = "SuperFast"; Config.AttackSpeed = 28; AttackSpeedBox.Text = "28"; SaveConfig(); RefreshUI() end)
 GunNoCDBtn.MouseButton1Click:Connect(function() Config.GunNoCD = not Config.GunNoCD; SaveConfig(); RefreshUI() end)
 DragonFixBtn.MouseButton1Click:Connect(function() Config.DragonstormFix = not Config.DragonstormFix; SaveConfig(); RefreshUI() end)
+AttackDebugBtn.MouseButton1Click:Connect(function() Config.AttackDebugLog = not Config.AttackDebugLog; SaveConfig(); RefreshUI() end)
 
 BusoBtn.MouseButton1Click:Connect(function() Config.AutoBuso = not Config.AutoBuso; SaveConfig(); RefreshUI() end)
 KenBtn.MouseButton1Click:Connect(function() Config.AutoObservation = not Config.AutoObservation; SaveConfig(); RefreshUI() end)
@@ -892,12 +1071,9 @@ RemoveFogBtn.MouseButton1Click:Connect(function() Config.RemoveFog = not Config.
 RemoveParticlesBtn.MouseButton1Click:Connect(function() Config.RemoveParticles = not Config.RemoveParticles; SaveConfig(); RefreshUI(); if Config.RemoveParticles then task.spawn(function() ApplyRemoveParticles(true) end) end end)
 FastTextureBtn.MouseButton1Click:Connect(function() Config.FastTexture = not Config.FastTexture; SaveConfig(); RefreshUI(); if Config.FastTexture then task.spawn(function() ApplyFastTexture(true) end) end end)
 
-FlyBoatBtn.MouseButton1Click:Connect(function() Config.FlyBoat = not Config.FlyBoat; SaveConfig(); RefreshUI() end)
 ESPBtn.MouseButton1Click:Connect(function() Config.ESPEnabled = not Config.ESPEnabled; SaveConfig(); RefreshUI(); RefreshESP() end)
 ESPPlayerBtn.MouseButton1Click:Connect(function() Config.ESPPlayer = not Config.ESPPlayer; SaveConfig(); RefreshUI(); RefreshESP() end)
 ESPIslandBtn.MouseButton1Click:Connect(function() Config.ESPIsland = not Config.ESPIsland; SaveConfig(); RefreshUI(); RefreshESP() end)
-ChestBtn.MouseButton1Click:Connect(function() Config.AutoCollectChest = not Config.AutoCollectChest; SaveConfig(); RefreshUI() end)
-StoreFruitBtn.MouseButton1Click:Connect(function() Config.AutoStoreFruit = not Config.AutoStoreFruit; SaveConfig(); RefreshUI() end)
 AntiAFKBtn.MouseButton1Click:Connect(function() Config.AntiAFK = not Config.AntiAFK; SaveConfig(); RefreshUI() end)
 
 local minimized = false
@@ -906,15 +1082,55 @@ MinBtn.MouseButton1Click:Connect(function()
     TabBar.Visible = not minimized
     if minimized then PageHop.Visible = false; PageCombat.Visible = false; PageExtra.Visible = false; StatusLabel.Visible = false
     else SetTab(activeTab); StatusLabel.Visible = true end
-    MainFrame.Size = minimized and UDim2.new(0, 308, 0, 32) or UDim2.new(0, 308, 0, 510)
+    MainFrame.Size = minimized and UDim2.new(0, 316, 0, 32) or UDim2.new(0, 316, 0, 515)
     MinBtn.Text = minimized and "+" or "-"
 end)
 
 -- ==========================================
--- 8. VÒNG LẶP V5 LITE
+-- 8. VÒNG LẶP V6
 -- ==========================================
 LocalPlayer.Idled:Connect(function()
     if Config.AntiAFK then pcall(function() VirtualUser:Button2Down(Vector2.new(0,0), workspace.CurrentCamera.CFrame); task.wait(0.2); VirtualUser:Button2Up(Vector2.new(0,0), workspace.CurrentCamera.CFrame) end) end
+end)
+
+-- Countdown & Auto Hunt / All Hop loop
+task.spawn(function()
+    while ScreenGui and ScreenGui.Parent do
+        if HopState.timerActive then
+            if not HopState.timerPaused then
+                HopState.remaining -= 1
+                UpdateCountdownGUI()
+                if HopState.remaining <= 0 then
+                    HopState.timerActive = false
+                    UpdateCountdownGUI()
+                    if HopState.pendingMode == "hunt" and not Config.AllHopMode then
+                        local matched, reason = CheckAnyEvent()
+                        local count = #Players:GetPlayers()
+                        local lowEnough = (not Config.ComboLowEvent) or (count <= 5)
+                        if matched and lowEnough then
+                            StatusLabel.Text = string.format("TRÚNG (%d ng): %s", count, reason)
+                            pcall(function() local s = Instance.new("Sound", workspace); s.SoundId = "rbxassetid://4590662766"; s.Volume = 2; s:Play() end)
+                        else
+                            task.spawn(ExecuteServerHopNow, HopState.pendingMaxPlayers)
+                            if Config.AutoHuntEvent then
+                                ScheduleHopCountdown("hunt", HopState.pendingMaxPlayers)
+                            end
+                        end
+                    else
+                        task.spawn(ExecuteServerHopNow, HopState.pendingMaxPlayers)
+                        if Config.AllHopMode then
+                            ScheduleHopCountdown("allhop", HopState.pendingMaxPlayers)
+                        end
+                    end
+                end
+            else
+                UpdateCountdownGUI()
+            end
+        elseif Config.AutoHuntEvent or Config.AllHopMode then
+            ScheduleHopCountdown(Config.AllHopMode and "allhop" or "hunt", Config.ComboLowEvent and 5 or 10)
+        end
+        task.wait(1)
+    end
 end)
 
 task.spawn(function()
@@ -927,25 +1143,8 @@ end)
 
 task.spawn(function()
     while ScreenGui and ScreenGui.Parent do
-        if Config.AutoAttack then PerformAttackV5(); task.wait(1 / math.clamp(tonumber(Config.AttackSpeed) or 14, 1, 35))
+        if Config.AutoAttack then PerformAttackV6(); task.wait(1 / math.clamp(tonumber(Config.AttackSpeed) or 14, 1, 35))
         else task.wait(0.2) end
-    end
-end)
-
-task.spawn(function()
-    while ScreenGui and ScreenGui.Parent do
-        if Config.FlyBoat then
-            local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-            local seat = hum and hum.SeatPart
-            local boat = seat and seat:FindFirstAncestorOfClass("Model")
-            if seat and boat and workspace.CurrentCamera then
-                local primary = boat.PrimaryPart or seat
-                local look = workspace.CurrentCamera.CFrame.LookVector
-                local speed = math.clamp(tonumber(Config.FlyBoatSpeed) or 140, 20, 500)
-                primary.AssemblyLinearVelocity = (seat:IsA("VehicleSeat") and seat.Throttle ~= 0) and (look * (speed * seat.Throttle)) or Vector3.new(0, 0.5, 0)
-            end
-        end
-        task.wait(0.06)
     end
 end)
 
@@ -973,29 +1172,6 @@ task.spawn(function()
         end
 
         if Config.AutoRaceV4 and commF then pcall(function() commF:InvokeServer("RACE_V4_SKILL") end) end
-
-        if Config.AutoStoreFruit and commF then
-            local bp = LocalPlayer:FindFirstChild("Backpack")
-            if bp then
-                for _, t in ipairs(bp:GetChildren()) do
-                    if t:IsA("Tool") and string.find(string.lower(t.Name), "fruit") then
-                        pcall(function() commF:InvokeServer("StoreFruit", t.Name, t) end)
-                    end
-                end
-            end
-        end
-
-        if Config.AutoCollectChest and char then
-            local hrp = char:FindFirstChild("HumanoidRootPart")
-            if hrp then
-                for _, obj in ipairs(workspace:GetDescendants()) do
-                    if obj:IsA("BasePart") and string.find(string.lower(obj.Name), "chest") and (obj.Position - hrp.Position).Magnitude < 120 then
-                        pcall(function() firetouchinterest(hrp, obj, 0); firetouchinterest(hrp, obj, 1) end)
-                    end
-                end
-            end
-        end
-
         task.wait(2)
     end
 end)
